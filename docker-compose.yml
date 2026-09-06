@@ -1,0 +1,329 @@
+# Server:Netbox — the DCIM/IPAM of record. What is on the bench, and where.
+#
+#     docker compose -f 'APK:DOCKERS/Server:Netbox/docker-compose.yml' up -d
+#     xdg-open http://127.0.0.1:8081/            # the UI  (admin / see below)
+#     python3 'APK:DOCKERS/Server:Netbox/netbox_probe.py'
+#
+# NOTHING IS BUILT HERE, AND THAT IS THE WHOLE STACK'S SHAPE. Five containers,
+# five upstream images, no Dockerfile beside this file and no bind mount. The
+# NMOS bench next door needs `--build` on every up because its config is COPYed
+# into three images; this one needs none, because netboxcommunity/netbox already
+# ships /etc/netbox/config/configuration.py and that file is written entirely
+# out of the environment. Every value this stack sets is an environment
+# variable below. If a future change needs a file inside a container, COPY it
+# from a Dockerfile added here — do not reach for a host bind: the source path
+# would cross three colons (APK:DOCKERS/Server:Netbox), and the sibling stacks'
+# headers carry what the daemon does with those.
+#
+# WHY IT IS A STACK OF ITS OWN, PROJECT AND ALL. `name: netbox`, not
+# `apk-audio`, for the reason Server:Discovery:NMOS/ and PROTOCOL:DEV:AES70/
+# each keep their own: every container in it is somebody else's software, and
+# the ecosystem's project is the group a reader takes to be things we ship.
+# There is a second, harder reason here that those two do not have —
+# `--remove-orphans` is a weapon under a shared project (see _common.sh), and
+# four of these five containers hold or serve a Postgres volume that IS the
+# inventory. A flag typed against another compose file must not be able to
+# reach them.
+#
+# IT DECLARES NO DEPENDENCY IN EITHER DIRECTION, like the AES70 workbench: it
+# brings its own database and its own queue, it talks to no broker, and nothing
+# on the bench waits for it. Its place in `for_each_stack` is about a stable log
+# and nothing else. Do not grow a `depends_on` across this boundary — compose
+# cannot express one across projects, and the note in _common.sh would be the
+# only thing holding it.
+#
+# ── SECURITY: THE LOOPBACK BIND AND THE DEV CREDENTIALS ARE A PAIR ────────────
+#
+# The same pairing mosquitto_local.conf's header states one directory over. The
+# single published port below is 127.0.0.1 ONLY, and the defaults in this file
+# are a superuser whose password is written in a public repository. Both halves
+# move together or neither does: exporting real values and widening the bind is
+# one act, and widening the bind alone hands an authenticated web application
+# with a known password to the network.
+#
+# NetBox is not the bench's control surface — it stores what the bench IS: racks,
+# devices, interfaces, IP addresses, cable runs. A writer here cannot re-point a
+# stream the way an unauthenticated IS-05 PATCH can. What a writer here CAN do is
+# make the inventory disagree with the room, which is the one thing an inventory
+# is for.
+#
+# ── WHAT EACH SERVICE IS, AND WHY THERE ARE TWO VALKEYS ───────────────────────
+#
+# The five services and their arrangement are netbox-docker's, not ours: this
+# file follows the upstream `docker-compose.yml` of netbox-docker 5.1.0, and
+# upstream.json beside it records the pin, the digests and the date they were
+# measured. Two of that arrangement's decisions are worth stating here because
+# they look like duplication and are not:
+#
+#   TWO VALKEY CONTAINERS, NOT ONE WITH TWO DATABASE NUMBERS. NetBox wants a
+#   queue and a cache, and the two want opposite persistence: the queue is
+#   `--appendonly yes` because a background job that evaporates on restart is a
+#   job nobody ran, and the cache is deliberately not persisted at all. One
+#   instance cannot hold both policies, and REDIS_DATABASE/REDIS_CACHE_DATABASE
+#   being 0 and 1 is what makes them look like they could.
+#
+#   THE WORKER IS THE SAME IMAGE WITH A DIFFERENT COMMAND. `Netbox-Worker` runs
+#   `manage.py rqworker` against the queue above; without it, webhooks, scripts
+#   and report runs sit in the queue and the UI reports them as pending for ever.
+#   That failure is silent in the web container's log, which is why apps.sh reads
+#   `rq-workers-running` off /api/status/ rather than trusting that a container
+#   named "worker" is running.
+#
+# There is no housekeeping container: netbox-docker 5.1.0 stopped declaring one,
+# and NetBox 4.7 runs housekeeping as `manage.py housekeeping` on whatever clock
+# the operator gives it. Stated because its absence otherwise reads as an
+# oversight against every guide written for netbox-docker 2.x.
+
+name: netbox
+
+services:
+
+  # 1. The web application. Granian, WSGI, four workers, port 8080 inside.
+  netbox:
+    image: netboxcommunity/netbox:${NETBOX_VERSION:-v4.7.0-5.1.0}
+    container_name: Netbox-App
+    restart: unless-stopped
+    depends_on:
+      netbox-postgres:
+        condition: service_healthy
+      netbox-redis:
+        condition: service_healthy
+      netbox-redis-cache:
+        condition: service_healthy
+    # `netbox:root`, upstream's own. The image's entrypoint writes to
+    # /opt/netbox/netbox/media and /tmp as a non-root user, and the group is
+    # root because the volumes above are mounted for it.
+    user: "netbox:root"
+    environment:
+      # -- the database -------------------------------------------------------
+      DB_HOST: netbox-postgres
+      DB_NAME: ${NETBOX_DB_NAME:-netbox}
+      DB_USER: ${NETBOX_DB_USER:-netbox}
+      DB_PASSWORD: ${NETBOX_DB_PASSWORD:-DEV.NETBOX}
+      # -- the queue and the cache -------------------------------------------
+      REDIS_HOST: netbox-redis
+      REDIS_DATABASE: "0"
+      REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
+      REDIS_SSL: "false"
+      REDIS_CACHE_HOST: netbox-redis-cache
+      REDIS_CACHE_DATABASE: "1"
+      REDIS_CACHE_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
+      REDIS_CACHE_SSL: "false"
+      # -- the two secrets NetBox will not start sensibly without -------------
+      #
+      # SECRET_KEY signs sessions and must be at least 50 characters; changing
+      # it logs everybody out and nothing worse.
+      #
+      # API_TOKEN_PEPPER_1 is the one to be careful with. NetBox 4.7 hashes API
+      # tokens with it, so it is not optional decoration: with it unset the UI
+      # cannot mint a token at all, and CHANGING it invalidates every token
+      # already minted. Both values below are development defaults, published
+      # in a public repository, and are exactly as secret as the loopback bind
+      # makes them.
+      SECRET_KEY: ${NETBOX_SECRET_KEY:-DEV-ONLY-netbox-secret-key-do-not-use-off-the-bench-000001}
+      API_TOKEN_PEPPER_1: ${NETBOX_API_TOKEN_PEPPER:-DEV-ONLY-netbox-api-token-pepper-000001}
+      # -- the superuser ------------------------------------------------------
+      #
+      # CREATED ON FIRST BOOT, which is where this differs from upstream's
+      # `SKIP_SUPERUSER=true`. A stack that comes up with a login page nobody
+      # can get past is a stack the dashboard lists an address for and nobody
+      # can open; the bench's whole premise is that an address which exists is
+      # an address that works. The entrypoint creates this user only when the
+      # username does not already exist, so it is not a password reset on every
+      # restart — change it in the UI and this line stops mattering.
+      SKIP_SUPERUSER: ${NETBOX_SKIP_SUPERUSER:-false}
+      SUPERUSER_NAME: ${NETBOX_SUPERUSER_NAME:-admin}
+      SUPERUSER_EMAIL: ${NETBOX_SUPERUSER_EMAIL:-admin@apk.audio}
+      SUPERUSER_PASSWORD: ${NETBOX_SUPERUSER_PASSWORD:-DEV.NETBOX.ADMIN}
+      # -- the rest -----------------------------------------------------------
+      #
+      # ALLOWED_HOSTS is `*` and that is safe only while the bind is loopback.
+      # It is the image's own default; it is written out here because it is one
+      # of the two lines that would have to change to publish this anywhere.
+      ALLOWED_HOSTS: ${NETBOX_ALLOWED_HOSTS:-*}
+      # NO ANONYMOUS READ. NetBox 4 defaults LOGIN_REQUIRED to true and this
+      # keeps it there. It is why `api.sh` reports Netbox-App's route table as
+      # authenticated rather than printing one, and why `apps.sh` needs
+      # NETBOX_API_TOKEN exported to say anything about the queue. That is the
+      # right way round: a bench tool being able to read the inventory without
+      # credentials would mean anything else on this host could too.
+      LOGIN_REQUIRED: ${NETBOX_LOGIN_REQUIRED:-true}
+      GRAPHQL_ENABLED: "true"
+      WEBHOOKS_ENABLED: "true"
+      METRICS_ENABLED: ${NETBOX_METRICS_ENABLED:-false}
+      GRANIAN_WORKERS: ${NETBOX_WORKERS:-4}
+      # The upstream default POSTs nothing but does reach api.github.com on a
+      # timer to compare versions. Off: this bench runs pinned images and a
+      # container that phones out on a clock is a surprise in a packet capture.
+      RELEASE_CHECK_URL: ""
+    ports:
+      # LOOPBACK — see the SECURITY note above. 8081 because 8080 is the
+      # ecosystem portal's and 8100 is the BareMetal supervisor's; the container
+      # side is 8080 and stays there, because that is what launch-netbox.sh
+      # binds and what the healthcheck below asks.
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - type: volume
+        source: media-files
+        target: /opt/netbox/netbox/media
+      - type: volume
+        source: reports-files
+        target: /opt/netbox/netbox/reports
+      - type: volume
+        source: scripts-files
+        target: /opt/netbox/netbox/scripts
+    healthcheck:
+      # `/login/`, and it is upstream's own probe. Two properties make it the
+      # right one: it is the only page LOGIN_REQUIRED leaves reachable, and it
+      # is served by Django rather than by the static route — so a 200 here
+      # proves the application answered, not that granian is holding a socket.
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/login/"]
+      # 90s, because first boot runs the migrations. A shorter start_period
+      # marks a healthy NetBox unhealthy for the length of its own install and
+      # takes `depends_on: service_healthy` down with it.
+      start_period: 90s
+      interval: 15s
+      timeout: 5s
+      retries: 6
+
+  # 2. The worker. Same image, different command; see the header.
+  netbox-worker:
+    image: netboxcommunity/netbox:${NETBOX_VERSION:-v4.7.0-5.1.0}
+    container_name: Netbox-Worker
+    restart: unless-stopped
+    depends_on:
+      netbox:
+        condition: service_healthy
+    user: "netbox:root"
+    command:
+      - /opt/netbox/venv/bin/python
+      - /opt/netbox/netbox/manage.py
+      - rqworker
+    environment:
+      DB_HOST: netbox-postgres
+      DB_NAME: ${NETBOX_DB_NAME:-netbox}
+      DB_USER: ${NETBOX_DB_USER:-netbox}
+      DB_PASSWORD: ${NETBOX_DB_PASSWORD:-DEV.NETBOX}
+      REDIS_HOST: netbox-redis
+      REDIS_DATABASE: "0"
+      REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
+      REDIS_SSL: "false"
+      REDIS_CACHE_HOST: netbox-redis-cache
+      REDIS_CACHE_DATABASE: "1"
+      REDIS_CACHE_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
+      REDIS_CACHE_SSL: "false"
+      SECRET_KEY: ${NETBOX_SECRET_KEY:-DEV-ONLY-netbox-secret-key-do-not-use-off-the-bench-000001}
+      API_TOKEN_PEPPER_1: ${NETBOX_API_TOKEN_PEPPER:-DEV-ONLY-netbox-api-token-pepper-000001}
+      # THE WORKER MUST NOT TRY TO CREATE THE SUPERUSER. It runs the same
+      # entrypoint as the web container, so without this both would race on the
+      # same INSERT the first time the stack comes up. It waits for
+      # service_healthy above, so by the time it boots the user exists and the
+      # entrypoint's own existence check would skip it anyway — this is the belt
+      # to that braces, and it costs one line.
+      SKIP_SUPERUSER: "true"
+      RELEASE_CHECK_URL: ""
+    healthcheck:
+      # There is no port and no page: the question is whether the rqworker
+      # process is still in this container. Upstream's probe, kept verbatim.
+      test: ["CMD-SHELL", "ps -aux | grep -v grep | grep -q rqworker || exit 1"]
+      start_period: 20s
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # 3. The database. THE ONLY THING IN THIS STACK THAT IS NOT REPLACEABLE.
+  #
+  # Everything else here can be deleted and pulled again; `netbox_postgres-data`
+  # is the inventory. prune.sh never removes volumes for this reason and says so.
+  netbox-postgres:
+    image: postgres:${NETBOX_POSTGRES_VERSION:-18-alpine}
+    container_name: Netbox-Postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${NETBOX_DB_NAME:-netbox}
+      POSTGRES_USER: ${NETBOX_DB_USER:-netbox}
+      POSTGRES_PASSWORD: ${NETBOX_DB_PASSWORD:-DEV.NETBOX}
+    # NOTHING IS PUBLISHED, and that is a decision rather than an omission.
+    # `netbox` and `netbox-worker` reach it by service name on this stack's own
+    # network; a host mapping would be a second Postgres on a bench that already
+    # publishes MariaDB on 3306, and the endpoint table would carry an address
+    # whose only user is `psql` typed by hand. `exec.sh Netbox-Postgres psql -U
+    # netbox` is that, without the socket.
+    volumes:
+      - type: volume
+        source: postgres-data
+        target: /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -t 2 -d $$POSTGRES_DB -U $$POSTGRES_USER"]
+      start_period: 20s
+      interval: 10s
+      timeout: 30s
+      retries: 5
+
+  # 4. The queue. Persisted, because a job that evaporates is a job nobody ran.
+  netbox-redis:
+    image: valkey/valkey:${NETBOX_VALKEY_VERSION:-9.1-alpine}
+    container_name: Netbox-Valkey
+    restart: unless-stopped
+    # `sh -c`, so the password is read from the environment INSIDE the container
+    # rather than interpolated into this file by compose. `$$` is the escape
+    # that makes compose leave it alone; a single `$` here would expand to
+    # nothing at parse time and start an open queue with no error anywhere.
+    command:
+      - sh
+      - -c
+      - valkey-server --appendonly yes --requirepass "$$VALKEY_PASSWORD"
+    environment:
+      VALKEY_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
+    volumes:
+      - type: volume
+        source: valkey-data
+        target: /data
+    healthcheck:
+      test: ["CMD-SHELL", "[ \"$$(valkey-cli --pass \"$$VALKEY_PASSWORD\" ping)\" = PONG ]"]
+      start_period: 5s
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # 5. The cache. Deliberately NOT persisted — see the header.
+  netbox-redis-cache:
+    image: valkey/valkey:${NETBOX_VALKEY_VERSION:-9.1-alpine}
+    container_name: Netbox-Valkey-Cache
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - valkey-server --requirepass "$$VALKEY_PASSWORD"
+    environment:
+      VALKEY_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
+    healthcheck:
+      test: ["CMD-SHELL", "[ \"$$(valkey-cli --pass \"$$VALKEY_PASSWORD\" ping)\" = PONG ]"]
+      start_period: 5s
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+# EVERY NAME IS PINNED, and this stack has no history that needed preserving —
+# the names below are what compose would derive from `name: netbox` today. They
+# are written out anyway for the reason the four apk-audio stacks learned the
+# hard way: a project rename re-points a derived volume name at a fresh EMPTY
+# volume, and for `postgres-data` that is the inventory silently starting over.
+volumes:
+  media-files:
+    name: netbox_media-files
+  reports-files:
+    name: netbox_reports-files
+  scripts-files:
+    name: netbox_scripts-files
+  postgres-data:
+    name: netbox_postgres-data
+  valkey-data:
+    name: netbox_valkey-data
+
+# ONE NETWORK, ITS OWN. Same reasoning as the NMOS bench's: this stack's
+# Postgres answers to `netbox-postgres` and nothing outside these five
+# containers has any business resolving that name.
+networks:
+  default:
+    name: netbox
