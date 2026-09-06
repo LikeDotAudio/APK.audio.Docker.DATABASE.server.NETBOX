@@ -111,17 +111,28 @@ services:
       REDIS_CACHE_SSL: "false"
       # -- the two secrets NetBox will not start sensibly without -------------
       #
-      # SECRET_KEY signs sessions and must be at least 50 characters; changing
-      # it logs everybody out and nothing worse.
+      # BOTH MUST BE AT LEAST 50 CHARACTERS, and the refusal does not say so
+      # where you will be looking. Measured 2026-09-06 with a 39-character
+      # pepper: the container printed
       #
-      # API_TOKEN_PEPPER_1 is the one to be careful with. NetBox 4.7 hashes API
-      # tokens with it, so it is not optional decoration: with it unset the UI
-      # cannot mint a token at all, and CHANGING it invalidates every token
-      # already minted. Both values below are development defaults, published
-      # in a public repository, and are exactly as secret as the loopback bind
-      # makes them.
-      SECRET_KEY: ${NETBOX_SECRET_KEY:-DEV-ONLY-netbox-secret-key-do-not-use-off-the-bench-000001}
-      API_TOKEN_PEPPER_1: ${NETBOX_API_TOKEN_PEPPER:-DEV-ONLY-netbox-api-token-pepper-000001}
+      #     django.core.exceptions.ImproperlyConfigured: Invalid pepper 1:
+      #     Pepper must be at least 50 characters in length.
+      #     ⏳ Waiting on DB... (0s / 30s)
+      #
+      # and then failed with "Waited 30s or more for the DB to become ready."
+      # The entrypoint probes the database by importing Django, so ANY
+      # configuration error is reported as a database timeout. A NetBox that
+      # will not start against a Postgres whose own healthcheck is green is
+      # this, and it is not the database.
+      #
+      # SECRET_KEY signs sessions; changing it logs everybody out and nothing
+      # worse. API_TOKEN_PEPPER_1 hashes API tokens: with it unset the UI
+      # cannot mint one at all, and CHANGING it invalidates every token already
+      # minted. Both values below are development defaults, published in a
+      # public repository, and are exactly as secret as the loopback bind makes
+      # them.
+      SECRET_KEY: ${NETBOX_SECRET_KEY:-DEV-ONLY-netbox-secret-key-not-for-anything-off-this-bench-000001}
+      API_TOKEN_PEPPER_1: ${NETBOX_API_TOKEN_PEPPER:-DEV-ONLY-netbox-api-token-pepper-not-for-anything-off-this-bench-000001}
       # -- the superuser ------------------------------------------------------
       #
       # CREATED ON FIRST BOOT, which is where this differs from upstream's
@@ -141,13 +152,34 @@ services:
       # It is the image's own default; it is written out here because it is one
       # of the two lines that would have to change to publish this anywhere.
       ALLOWED_HOSTS: ${NETBOX_ALLOWED_HOSTS:-*}
-      # NO ANONYMOUS READ. NetBox 4 defaults LOGIN_REQUIRED to true and this
-      # keeps it there. It is why `api.sh` reports Netbox-App's route table as
-      # authenticated rather than printing one, and why `apps.sh` needs
-      # NETBOX_API_TOKEN exported to say anything about the queue. That is the
-      # right way round: a bench tool being able to read the inventory without
+      # NO ANONYMOUS READ, AND THERE IS NO LOGIN_REQUIRED LINE HERE ON PURPOSE.
+      # The image's own /etc/netbox/config/configuration.py already carries
+      #
+      #     LOGIN_REQUIRED = _environ_get_and_map('LOGIN_REQUIRED', 'True', ...)
+      #
+      # so the behaviour this stack wants is the default, and setting the
+      # variable to the value it already has would be a line that looks
+      # load-bearing and is not. Measured 2026-09-06: anonymous `/api/` answers
+      # 403, `/` and `/graphql/` redirect to the login page, with nothing set.
+      #
+      # THE DEPRECATION WARNING IN THE LOG IS NOT OURS AND CANNOT BE SILENCED
+      # FROM HERE. Every management command prints
+      #
+      #     FutureWarning: LOGIN_REQUIRED is deprecated and will be removed in
+      #     NetBox v5.0. This parameter can be removed from your configuration
+      #     file.
+      #
+      # because that configuration file sets it whether or not the environment
+      # does. Removing the variable from this block did not stop it, which is
+      # worth knowing before somebody spends an afternoon on it: it goes away
+      # when netbox-docker drops the line, and the pin in upstream.json is what
+      # says which version you are on.
+      #
+      # The login requirement is why `api.sh` reports Netbox-App's route table
+      # as authenticated rather than printing one, and why `apps.sh` needs
+      # NETBOX_API_TOKEN exported to say anything about the queue. It is the
+      # right way round: a bench tool that could read the inventory without
       # credentials would mean anything else on this host could too.
-      LOGIN_REQUIRED: ${NETBOX_LOGIN_REQUIRED:-true}
       GRAPHQL_ENABLED: "true"
       WEBHOOKS_ENABLED: "true"
       METRICS_ENABLED: ${NETBOX_METRICS_ENABLED:-false}
@@ -174,7 +206,7 @@ services:
         target: /opt/netbox/netbox/scripts
     healthcheck:
       # `/login/`, and it is upstream's own probe. Two properties make it the
-      # right one: it is the only page LOGIN_REQUIRED leaves reachable, and it
+      # right one: it is the only page an unauthenticated client may see, and it
       # is served by Django rather than by the static route — so a 200 here
       # proves the application answered, not that granian is holding a socket.
       test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/login/"]
@@ -212,8 +244,8 @@ services:
       REDIS_CACHE_DATABASE: "1"
       REDIS_CACHE_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
       REDIS_CACHE_SSL: "false"
-      SECRET_KEY: ${NETBOX_SECRET_KEY:-DEV-ONLY-netbox-secret-key-do-not-use-off-the-bench-000001}
-      API_TOKEN_PEPPER_1: ${NETBOX_API_TOKEN_PEPPER:-DEV-ONLY-netbox-api-token-pepper-000001}
+      SECRET_KEY: ${NETBOX_SECRET_KEY:-DEV-ONLY-netbox-secret-key-not-for-anything-off-this-bench-000001}
+      API_TOKEN_PEPPER_1: ${NETBOX_API_TOKEN_PEPPER:-DEV-ONLY-netbox-api-token-pepper-not-for-anything-off-this-bench-000001}
       # THE WORKER MUST NOT TRY TO CREATE THE SUPERUSER. It runs the same
       # entrypoint as the web container, so without this both would race on the
       # same INSERT the first time the stack comes up. It waits for
