@@ -201,6 +201,22 @@ services:
       # NETBOX_API_TOKEN exported to say anything about the queue. It is the
       # right way round: a bench tool that could read the inventory without
       # credentials would mean anything else on this host could too.
+      # OURS, NOT UPSTREAM'S. The one origin allowed to call this API from a
+      # browser: APK:OS, the shell server.py serves on 8080 (DEFAULT_PORT in
+      # APK:OS/server.py), whose Publication display files a service report as a
+      # journal entry on a device — see Publication/publish-out/publish-netbox.js.
+      #
+      # A WHITELIST AND NOT `CORS_ORIGIN_ALLOW_ALL`. Allow-all would let any page
+      # in the operator's browser reach this NetBox, and this is the inventory of
+      # record for a room full of real equipment. The four spellings are one
+      # origin seen four ways: a browser treats scheme, host and port as the
+      # identity, so `localhost` and `127.0.0.1` are two origins, and the shell
+      # serves https as well when .apk.scripts/make_bench_cert.py has been run.
+      #
+      # NO CREDENTIAL RIDES ON THIS. The shell sends an `Authorization: Token`
+      # header it was given, not a cookie, so CORS_ALLOW_CREDENTIALS stays off
+      # and a listed origin gains nothing but the right to be answered.
+      CORS_ORIGIN_WHITELIST: ${NETBOX_CORS_ORIGINS:-http://127.0.0.1:8080,http://localhost:8080,https://127.0.0.1:8080,https://localhost:8080}
       GRAPHQL_ENABLED: "true"
       WEBHOOKS_ENABLED: "true"
       METRICS_ENABLED: ${NETBOX_METRICS_ENABLED:-false}
