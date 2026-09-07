@@ -228,8 +228,16 @@ services:
     ports:
       # LOOPBACK — see the SECURITY note above. 8081 because 8080 is the
       # ecosystem portal's and 8100 is the BareMetal supervisor's; the container
-      # side is 8080 and stays there, because that is what launch-netbox.sh
-      # binds and what the healthcheck below asks.
+      # side is 8080 and stays there, because that is the port upstream's image
+      # serves granian on and what the healthcheck below asks. Nothing in this
+      # repository launches this stack by hand — `docker scripts/up.sh` drives it
+      # through COMPOSE_NETBOX in `_common.sh`, this file and no other.
+      #
+      # THIS LINE IS ONE FACT IN FIVE PLACES and section B of
+      # `.apk.scripts/audit_netbox_alignment.py` asserts all five agree: the two
+      # ports here, the healthcheck below, the three `emit_endpoint Netbox-App`
+      # rows in `docker scripts/endpoints.sh`, the address `netbox_probe.py`
+      # reads back out of them, and `DEFAULT_BASE` compiled into the Rust crate.
       - "127.0.0.1:8081:8080"
     volumes:
       - type: volume
