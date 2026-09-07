@@ -164,9 +164,9 @@ services:
       #       "from django.contrib.auth import get_user_model as g; \
       #        u=g().objects.get(username='admin'); u.set_password('admin'); u.save()"
       SKIP_SUPERUSER: ${NETBOX_SKIP_SUPERUSER:-false}
-      SUPERUSER_NAME: ${NETBOX_SUPERUSER_NAME:-admin}
-      SUPERUSER_EMAIL: ${NETBOX_SUPERUSER_EMAIL:-admin@apk.audio}
-      SUPERUSER_PASSWORD: ${NETBOX_SUPERUSER_PASSWORD:-admin}
+      SUPERUSER_NAME: ${NETBOX_SUPERUSER_NAME:-APKaudio}
+      SUPERUSER_EMAIL: ${NETBOX_SUPERUSER_EMAIL:-apk@APKaudio.com}
+      SUPERUSER_PASSWORD: ${NETBOX_SUPERUSER_PASSWORD:-APKaudio1234!}
       # -- the rest -----------------------------------------------------------
       #
       # ALLOWED_HOSTS is `*` and that is safe only while the bind is loopback.
@@ -216,7 +216,7 @@ services:
       # NO CREDENTIAL RIDES ON THIS. The shell sends an `Authorization: Token`
       # header it was given, not a cookie, so CORS_ALLOW_CREDENTIALS stays off
       # and a listed origin gains nothing but the right to be answered.
-      CORS_ORIGIN_WHITELIST: ${NETBOX_CORS_ORIGINS:-http://127.0.0.1:8080,http://localhost:8080,https://127.0.0.1:8080,https://localhost:8080}
+      CORS_ORIGIN_WHITELIST: ${NETBOX_CORS_ORIGINS:-http://127.0.0.1:8080 http://localhost:8080 https://127.0.0.1:8080 https://localhost:8080 http://127.0.0.1:8455 http://localhost:8455 https://127.0.0.1:8455 https://localhost:8455}
       GRAPHQL_ENABLED: "true"
       WEBHOOKS_ENABLED: "true"
       METRICS_ENABLED: ${NETBOX_METRICS_ENABLED:-false}
