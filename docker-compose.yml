@@ -142,10 +142,31 @@ services:
       # an address that works. The entrypoint creates this user only when the
       # username does not already exist, so it is not a password reset on every
       # restart — change it in the UI and this line stops mattering.
+      #
+      # THE DEFAULT IS `admin` / `admin`, AND IT IS DELIBERATELY THE WEAKEST
+      # PASSWORD THERE IS. It was `DEV.NETBOX.ADMIN`, which is no more secret —
+      # it is in the same public file — but which nobody could guess at the
+      # login page without reading this file first. That is the failure mode
+      # this default exists to remove: the bench's premise is that an address
+      # the dashboard lists is an address that opens, and a credential you have
+      # to go and look up is one more step between the row and the room. The
+      # security of this stack is the loopback bind and the SECURITY header
+      # above, never the strength of this string; a bench where `admin`/`admin`
+      # would matter is a bench where the port is already published, and that is
+      # the same act as exporting real values for all five variables.
+      #
+      # CHANGING THIS LINE ON A LIVE STACK CHANGES NOTHING BY ITSELF, because
+      # the entrypoint only creates a user that does not exist. To move an
+      # already-created superuser onto it:
+      #
+      #     docker exec Netbox-App /opt/netbox/venv/bin/python \
+      #       /opt/netbox/netbox/manage.py shell -c \
+      #       "from django.contrib.auth import get_user_model as g; \
+      #        u=g().objects.get(username='admin'); u.set_password('admin'); u.save()"
       SKIP_SUPERUSER: ${NETBOX_SKIP_SUPERUSER:-false}
       SUPERUSER_NAME: ${NETBOX_SUPERUSER_NAME:-admin}
       SUPERUSER_EMAIL: ${NETBOX_SUPERUSER_EMAIL:-admin@apk.audio}
-      SUPERUSER_PASSWORD: ${NETBOX_SUPERUSER_PASSWORD:-DEV.NETBOX.ADMIN}
+      SUPERUSER_PASSWORD: ${NETBOX_SUPERUSER_PASSWORD:-admin}
       # -- the rest -----------------------------------------------------------
       #
       # ALLOWED_HOSTS is `*` and that is safe only while the bind is loopback.
