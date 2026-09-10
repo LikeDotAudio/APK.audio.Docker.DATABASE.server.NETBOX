@@ -3,7 +3,7 @@
 # MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
 """One question, asked over HTTP: is there a NetBox there, and what is it holding?
 
-    python3 'APK:DOCKERS/Server:Netbox/netbox_probe.py'
+    python3 'APK:DOCKERS/Server:Netbox/SRC/netbox_probe.py'
     python3 '…/netbox_probe.py' --token "$NETBOX_API_TOKEN"
     python3 '…/netbox_probe.py' --netbox http://10.0.0.9:8081
 
@@ -43,10 +43,10 @@ import urllib.request
 # up is `APK:DOCKERS/`, which both this stack and the management scripts sit
 # under, so the walk stays inside one top-level folder.
 ENDPOINTS_SH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
     "Docker:Management", "docker scripts", "endpoints.sh")
 
-UP_COMMAND = ("docker compose -f 'APK:DOCKERS/Server:Netbox/docker-compose.yml' up -d")
+UP_COMMAND = ("docker compose -f 'APK:DOCKERS/Server:Netbox/Docker/docker-compose.yml' up -d")
 
 
 def declared_base(path=ENDPOINTS_SH):
@@ -149,7 +149,7 @@ def main():
         # different problems with different next steps.
         print("⚠️  [NetBox] something answered and it was not the login page. "
               "Another service may hold this port:")
-        print("   ./'APK:DOCKERS/Docker:Management/docker scripts/free-ports.sh' --list")
+        print("   ./'APK:DOCKERS/Docker:Management/SRC/docker scripts/free-ports.sh' --list")
         return 2
 
     # 2. What is it holding. Needs the credential.

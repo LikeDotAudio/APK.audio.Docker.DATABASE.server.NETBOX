@@ -1,8 +1,8 @@
 # Server:Netbox — the DCIM/IPAM of record. What is on the bench, and where.
 #
-#     docker compose -f 'APK:DOCKERS/Server:Netbox/docker-compose.yml' up -d
+#     docker compose -f 'APK:DOCKERS/Server:Netbox/Docker/docker-compose.yml' up -d
 #     xdg-open http://127.0.0.1:8081/            # the UI  (admin / see below)
-#     python3 'APK:DOCKERS/Server:Netbox/netbox_probe.py'
+#     python3 'APK:DOCKERS/Server:Netbox/SRC/netbox_probe.py'
 #
 # NOTHING IS BUILT HERE, AND THAT IS THE WHOLE STACK'S SHAPE. Five containers,
 # five upstream images, no Dockerfile beside this file and no bind mount. The

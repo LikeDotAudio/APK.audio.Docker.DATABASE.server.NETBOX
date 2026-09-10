@@ -44,7 +44,7 @@
   "bumping": [
     "docker pull netboxcommunity/netbox:<new tag> && docker image inspect --format '{{index .RepoDigests 0}}' netboxcommunity/netbox:<new tag>",
     "curl -sL https://raw.githubusercontent.com/netbox-community/netbox-docker/release/docker-compose.yml   # what upstream changed about the ARRANGEMENT, which is the half a digest cannot tell you",
-    "docker compose -f 'APK:DOCKERS/Server:Netbox/docker-compose.yml' up -d   # the entrypoint runs the migrations; watch Netbox-App's log rather than assuming",
-    "python3 'APK:DOCKERS/Server:Netbox/netbox_probe.py'"
+    "docker compose -f 'APK:DOCKERS/Server:Netbox/Docker/docker-compose.yml' up -d   # the entrypoint runs the migrations; watch Netbox-App's log rather than assuming",
+    "python3 'APK:DOCKERS/Server:Netbox/SRC/netbox_probe.py'"
   ]
 }
