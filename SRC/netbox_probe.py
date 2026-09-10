@@ -44,7 +44,7 @@ import urllib.request
 # under, so the walk stays inside one top-level folder.
 ENDPOINTS_SH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    "Docker:Management", "docker scripts", "endpoints.sh")
+    "DockTor", "docker scripts", "endpoints.sh")
 
 UP_COMMAND = ("docker compose -f 'APK:DOCKERS/Server:Netbox/Docker/docker-compose.yml' up -d")
 
@@ -149,7 +149,7 @@ def main():
         # different problems with different next steps.
         print("⚠️  [NetBox] something answered and it was not the login page. "
               "Another service may hold this port:")
-        print("   ./'APK:DOCKERS/Docker:Management/SRC/docker scripts/free-ports.sh' --list")
+        print("   ./'APK:DOCKERS/DockTor/SRC/docker scripts/free-ports.sh' --list")
         return 2
 
     # 2. What is it holding. Needs the credential.
