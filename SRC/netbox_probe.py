@@ -1,33 +1,24 @@
 #!/usr/bin/env python3
 # Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
-# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
-"""One question, asked over HTTP: is there a NetBox there, and what is it holding?
+# MIT Licence. Full text in LICENSE at the root.
+"""One question over HTTP: is there a NetBox there, and what is it holding?
 
     python3 'APK:DOCKERS/Server:Netbox/SRC/netbox_probe.py'
     python3 '…/netbox_probe.py' --token "$NETBOX_API_TOKEN"
     python3 '…/netbox_probe.py' --netbox http://10.0.0.9:8081
 
-TWO ANSWERS, AND THE SECOND ONE NEEDS A CREDENTIAL. `/login/` is the only page an
-unauthenticated client may see, so a run without a token can prove the
-application is answering and nothing more — that is the healthcheck's question and it is a
-real one. `/api/status/` is the interesting one (version, plugins, and how many
-rq workers are actually running) and it needs a token, because this stack does
-not offer anonymous reads of the inventory and should not.
-
-MINT THE TOKEN IN THE UI, do not invent one here: log in at the address this
-probe prints and use the user menu's API Tokens page. Export it as
-NETBOX_API_TOKEN and `docker scripts/apps.sh` will read the same address this
-does — because both of them now read it out of the same file.
-
+TWO ANSWERS, AND THE SECOND NEEDS A CREDENTIAL. /login/ is the only page an
+unauthenticated client may see, so a run without a token proves the application
+is answering and nothing more. /api/status/ is the interesting one (version,
+plugins, and how many rq workers are actually running).
+Mint the token in the UI (user menu → API Tokens) and export NETBOX_API_TOKEN;
+apps.sh reads the same address this does.
     0  it answered
     1  nothing answered — the stack is down, or it is not at this address
-    2  it answered and refused — a credential problem, which is not an outage
+    2  it answered and refused — a credential problem, not an outage
     3  this repository does not say where NetBox is
-
-CODE 3 IS THIS PROBE'S ALONE and does not fork the vocabulary the Rust
-`netbox-cli` mirrors. 0 · 1 · 2 mean the same thing in both programs and must
-go on doing so; 3 is a fault only a caller that RESOLVES its address can have,
-and the crate compiles its own in. See `declared_base()` below.
+CODE 3 IS THIS PROBE ALONE: 0/1/2 mean the same in the Rust netbox-cli and must
+go on doing so, while 3 is a fault only a caller that RESOLVES its address has.
 """
 
 import argparse
@@ -39,9 +30,7 @@ import urllib.error
 import urllib.request
 
 # `docker scripts/endpoints.sh` is the one copy of the port table on the shell
-# side, and this is how a program outside the shell reads it. Two directories
-# up is `APK:DOCKERS/`, which both this stack and the management scripts sit
-# under, so the walk stays inside one top-level folder.
+# side, and this is how a program outside the shell reads it.
 ENDPOINTS_SH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
     "DockTor", "docker scripts", "endpoints.sh")
@@ -52,20 +41,14 @@ UP_COMMAND = ("docker compose -f 'APK:DOCKERS/Server:Netbox/Docker/docker-compos
 def declared_base(path=ENDPOINTS_SH):
     """The base URL NetBox is published on, or None — READ, never spelled.
 
-    THERE IS NO DEFAULT CONSTANT HERE ANY MORE, and its absence is the point —
-    it is why this file no longer turns up in section B of
-    `.apk.scripts/audit_netbox_alignment.py`. The published address was written
-    out in five places on 2026-09-07 and this file was one of them; a port moved
-    in the compose file and in `endpoints.sh` would have left this probe
-    reporting an outage at an address nothing was ever going to answer on. So
-    the declaration is read out of the shell file that the dashboard, `apps.sh`
-    and `api.sh` all already resolve through.
-
-    THE DECLARED PORT, NOT THE BOUND ONE. `endpoints.sh` is not RUN — running it
-    needs docker, and this probe's whole job is to be answerable on a bench
-    where the stack is down. Its `emit_endpoint` row carries the compose-declared
-    fallback port as its fourth field, which is exactly the address to ask at
-    when nothing is bound.
+    THERE IS NO DEFAULT CONSTANT HERE, and its absence is the point: the
+    published address was written out in five places, and a port moved in the
+    compose file and in endpoints.sh would have left this probe reporting an
+    outage at an address nothing was going to answer on.
+    THE DECLARED PORT, NOT THE BOUND ONE: endpoints.sh is not RUN — running it
+    needs docker, and this probe job is to be answerable on a bench where the
+    stack is down. The emit_endpoint row carries the compose-declared fallback
+    as its fourth field.
     """
     try:
         with open(path, encoding="utf-8") as handle:
@@ -73,7 +56,7 @@ def declared_base(path=ENDPOINTS_SH):
     except OSError:
         return None
     # A `\`-continued call is one statement; the label and the URI template are
-    # on the second line of every emit_endpoint row in that file.
+    # on the second line of every emit_endpoint row.
     text = re.sub(r"\\\n\s*", " ", text)
     found = re.search(
         r'emit_endpoint\s+Netbox-App\s+\S+\s+(\d+)\s+\w+\s+"NetBox"\s+"([^"]+)"',
@@ -87,15 +70,12 @@ def declared_base(path=ENDPOINTS_SH):
 def auth_header(token):
     """`{"Authorization": "Token <key>"}` for a token, `{}` for none.
 
-    THE ONE PYTHON SPELLING OF THIS HEADER in this repository — `api.sh` takes
-    the shell half's, `apps.sh` curls it, and nothing else writes the two words.
-    NetBox refuses a MALFORMED header with 403, which is the same code it gives
-    an unprivileged token and the same code it gives an anonymous caller, so a
-    second spelling is a second way to point a reader at the permissions page
-    for what is actually a missing space. PLAN-687.01.
-
+    THE ONE PYTHON SPELLING OF THIS HEADER: NetBox refuses a MALFORMED header
+    with the same 403 it gives an unprivileged token and an anonymous caller, so
+    a second spelling points a reader at the permissions page for a missing
+    space.
     AN ABSENT TOKEN SENDS NO HEADER AT ALL rather than an empty one, so the 403
-    that comes back is NetBox's own "who are you" and not this file's typo.
+    is NetBox own "who are you" and not this file typo.
     """
     return {"Authorization": "Token " + token} if token else {}
 
@@ -124,8 +104,8 @@ def main():
 
     base = args.netbox or declared_base()
     if not base:
-        # A MISSING DECLARATION IS A HARD FAILURE, NOT A FALLBACK. Quietly
-        # guessing 8081 here is how this file came to hold a fifth copy of the
+        # A MISSING DECLARATION IS A HARD FAILURE, NOT A FALLBACK: quietly
+        # guessing 8081 is how this file came to hold a fifth copy of the
         # address in the first place.
         print("❌ [NetBox] no address to ask at. Nothing in")
         print(f"   {ENDPOINTS_SH}")
@@ -145,8 +125,8 @@ def main():
     print(f"  ⮜ {status}")
     if status != 200:
         # It answered, so something is listening — but not with the login page.
-        # Reported as reachable-and-wrong rather than as down, which are
-        # different problems with different next steps.
+        # Reported as reachable-and-wrong rather than as down: different
+        # problems with different next steps.
         print("⚠️  [NetBox] something answered and it was not the login page. "
               "Another service may hold this port:")
         print("   ./'APK:DOCKERS/DockTor/SRC/docker scripts/free-ports.sh' --list")
