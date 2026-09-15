@@ -130,6 +130,8 @@ services:
       # versions. Off: this bench runs pinned images, and a container that
       # phones out on a clock is a surprise in a packet capture.
       RELEASE_CHECK_URL: ""
+      # LOGGER STORAGE: this container's folder on the bench-wide log volume.
+      APKAUDIO_LOG_DIR: /logs/Netbox-App
     ports:
       # LOOPBACK — see the SECURITY note. 8081 because 8080 is the portal and
       # 8100 the BareMetal supervisor; the container side stays 8080, which is
@@ -150,6 +152,10 @@ services:
       - type: volume
         source: scripts-files
         target: /opt/netbox/netbox/scripts
+      # LOGGER STORAGE: APK:Documentation/LOGS on the host.
+      - type: volume
+        source: apk-audio-logs
+        target: /logs
     healthcheck:
       # `/login/`, upstream own probe: the only page an unauthenticated client
       # may see, and served by Django rather than the static route — so a 200
@@ -195,6 +201,11 @@ services:
       # web container, so without this both race on one INSERT on first boot.
       SKIP_SUPERUSER: "true"
       RELEASE_CHECK_URL: ""
+      APKAUDIO_LOG_DIR: /logs/Netbox-Worker
+    volumes:
+      - type: volume
+        source: apk-audio-logs
+        target: /logs
     healthcheck:
       # No port and no page: the question is whether the rqworker process is
       # still in this container. Upstream probe, kept verbatim.
@@ -215,6 +226,7 @@ services:
       POSTGRES_DB: ${NETBOX_DB_NAME:-netbox}
       POSTGRES_USER: ${NETBOX_DB_USER:-netbox}
       POSTGRES_PASSWORD: ${NETBOX_DB_PASSWORD:-DEV.NETBOX}
+      APKAUDIO_LOG_DIR: /logs/Netbox-Postgres
     # NOTHING IS PUBLISHED, and that is a decision: netbox and netbox-worker
     # reach it by service name on this stack network, and a host mapping would
     # be a second Postgres on a bench that already publishes MariaDB.
@@ -223,6 +235,9 @@ services:
       - type: volume
         source: postgres-data
         target: /var/lib/postgresql
+      - type: volume
+        source: apk-audio-logs
+        target: /logs
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -q -t 2 -d $$POSTGRES_DB -U $$POSTGRES_USER"]
       start_period: 20s
@@ -245,10 +260,14 @@ services:
       - valkey-server --appendonly yes --requirepass "$$VALKEY_PASSWORD"
     environment:
       VALKEY_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
+      APKAUDIO_LOG_DIR: /logs/Netbox-Valkey
     volumes:
       - type: volume
         source: valkey-data
         target: /data
+      - type: volume
+        source: apk-audio-logs
+        target: /logs
     healthcheck:
       test: ["CMD-SHELL", "[ \"$$(valkey-cli --pass \"$$VALKEY_PASSWORD\" ping)\" = PONG ]"]
       start_period: 5s
@@ -267,6 +286,11 @@ services:
       - valkey-server --requirepass "$$VALKEY_PASSWORD"
     environment:
       VALKEY_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
+      APKAUDIO_LOG_DIR: /logs/Netbox-Valkey-Cache
+    volumes:
+      - type: volume
+        source: apk-audio-logs
+        target: /logs
     healthcheck:
       test: ["CMD-SHELL", "[ \"$$(valkey-cli --pass \"$$VALKEY_PASSWORD\" ping)\" = PONG ]"]
       start_period: 5s
@@ -289,6 +313,10 @@ volumes:
     name: netbox_postgres-data
   valkey-data:
     name: netbox_valkey-data
+  # LOGGER STORAGE — owned by DATABSE:volume:Log STORAGE, which is up first.
+  apk-audio-logs:
+    name: apk-audio-logs
+    external: true
 
 # ONE NETWORK, ITS OWN: this stack Postgres answers to `netbox-postgres`, and
 # nothing outside these five containers has business resolving that name.
