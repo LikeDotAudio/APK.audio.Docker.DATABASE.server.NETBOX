@@ -3,7 +3,7 @@
 # MIT Licence. Full text in LICENSE at the root.
 """One question over HTTP: is there a NetBox there, and what is it holding?
 
-    python3 'APK:DOCKERS/Server:Netbox/SRC/netbox_probe.py'
+    python3 'APK:PODS/Server:Netbox/SRC/netbox_probe.py'
     python3 '…/netbox_probe.py' --token "$NETBOX_API_TOKEN"
     python3 '…/netbox_probe.py' --netbox http://10.0.0.9:8081
 
@@ -35,7 +35,7 @@ ENDPOINTS_SH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
     "DockTor", "docker scripts", "endpoints.sh")
 
-UP_COMMAND = ("docker compose -f 'APK:DOCKERS/Server:Netbox/Docker/docker-compose.yml' up -d")
+UP_COMMAND = ("docker compose -f 'APK:PODS/Server:Netbox/Docker/docker-compose.yml' up -d")
 
 
 def declared_base(path=ENDPOINTS_SH):
@@ -129,7 +129,7 @@ def main():
         # problems with different next steps.
         print("⚠️  [NetBox] something answered and it was not the login page. "
               "Another service may hold this port:")
-        print("   ./'APK:DOCKERS/DockTor/SRC/docker scripts/free-ports.sh' --list")
+        print("   ./'APK:PODS/DockTor/SRC/docker scripts/free-ports.sh' --list")
         return 2
 
     # 2. What is it holding. Needs the credential.
