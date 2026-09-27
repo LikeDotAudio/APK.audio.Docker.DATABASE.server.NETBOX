@@ -165,9 +165,10 @@ services:
       # NetBox unhealthy for the length of its own install and takes
       # depends_on: service_healthy down with it.
       start_period: 90s
-      interval: 15s
+      interval: 60s   # PLAN-3385.01: was 15s; a probe is a docker exec, most of an idle container's CPU
+      start_interval: 5s   # fast while starting, so depends_on: service_healthy is not slowed
       timeout: 5s
-      retries: 6
+      retries: 3
 
   # 2. The worker. Same image, different command; see the header.
   netbox-worker:
@@ -211,7 +212,8 @@ services:
       # still in this container. Upstream probe, kept verbatim.
       test: ["CMD-SHELL", "ps -aux | grep -v grep | grep -q rqworker || exit 1"]
       start_period: 20s
-      interval: 15s
+      interval: 60s   # PLAN-3385.01: was 15s; a probe is a docker exec, most of an idle container's CPU
+      start_interval: 5s   # fast while starting, so depends_on: service_healthy is not slowed
       timeout: 5s
       retries: 3
 
@@ -241,9 +243,10 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -q -t 2 -d $$POSTGRES_DB -U $$POSTGRES_USER"]
       start_period: 20s
-      interval: 10s
+      interval: 60s   # PLAN-3385.01: was 10s; a probe is a docker exec, most of an idle container's CPU
+      start_interval: 5s   # fast while starting, so depends_on: service_healthy is not slowed
       timeout: 30s
-      retries: 5
+      retries: 3
 
   # 4. The queue. Persisted, because a job that evaporates is a job nobody ran.
   netbox-redis:
@@ -271,9 +274,10 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "[ \"$$(valkey-cli --pass \"$$VALKEY_PASSWORD\" ping)\" = PONG ]"]
       start_period: 5s
-      interval: 10s
+      interval: 60s   # PLAN-3385.01: was 10s; a probe is a docker exec, most of an idle container's CPU
+      start_interval: 5s   # fast while starting, so depends_on: service_healthy is not slowed
       timeout: 3s
-      retries: 5
+      retries: 3
 
   # 5. The cache. Deliberately NOT persisted — see the header.
   netbox-redis-cache:
@@ -294,9 +298,10 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "[ \"$$(valkey-cli --pass \"$$VALKEY_PASSWORD\" ping)\" = PONG ]"]
       start_period: 5s
-      interval: 10s
+      interval: 60s   # PLAN-3385.01: was 10s; a probe is a docker exec, most of an idle container's CPU
+      start_interval: 5s   # fast while starting, so depends_on: service_healthy is not slowed
       timeout: 3s
-      retries: 5
+      retries: 3
 
 # EVERY NAME IS PINNED. These are what compose would derive from `name: netbox`
 # today, written out anyway for the reason the apk-audio stacks learned the hard
