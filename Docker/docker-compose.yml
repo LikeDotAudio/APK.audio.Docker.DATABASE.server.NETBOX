@@ -37,6 +37,14 @@ services:
     image: netboxcommunity/netbox:${NETBOX_VERSION:-v4.7.0-5.1.0}
     container_name: Netbox-App
     restart: unless-stopped
+    # ON TWO NETWORKS, and only this container: its own (`netbox`, where Postgres and Valkey
+    # answer and nothing else should resolve them) and apk-audio's, so Plugin-NETBOX and
+    # Plugin-NETBOX-Sync reach it as http://Netbox-App:8080. The published port is 127.0.0.1
+    # only, which a bridge-networked plugin cannot reach through host.docker.internal (that is
+    # the host's gateway address, not its loopback) — measured 2026-10-25: every lookup timed out.
+    networks:
+      - default
+      - apk-audio
     depends_on:
       netbox-postgres:
         condition: service_healthy
@@ -328,3 +336,7 @@ volumes:
 networks:
   default:
     name: netbox
+  # apk-audio's own network, up before this stack (as apk-audio-logs is): Netbox-App alone joins it.
+  apk-audio:
+    name: apk-audio_default
+    external: true
