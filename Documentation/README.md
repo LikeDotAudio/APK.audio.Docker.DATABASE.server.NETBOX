@@ -19,3 +19,7 @@ The documentation for `DATABASE.server.NETBOX`, in the same lanes as the APK.aud
 |---|---|
 | [CONTRACTS.md](CONTRACTS.md) | Contract Bindings — `DATABASE.server.NETBOX` |
 <!-- /wiki:lanes -->
+
+<!-- wiki:smoke -->
+**Smoke test** — ❌ FAIL 5/6 since 2026-10-30 12:51 EDT — [results](%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)
+<!-- /wiki:smoke -->
