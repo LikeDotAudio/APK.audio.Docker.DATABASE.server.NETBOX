@@ -29,13 +29,18 @@ import sys
 import urllib.error
 import urllib.request
 
-# `docker scripts/endpoints.sh` is the one copy of the port table on the shell
-# side, and this is how a program outside the shell reads it.
-ENDPOINTS_SH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    "DockTor", "docker scripts", "endpoints.sh")
+# DockTor's `K8/endpoints.sh` is the one copy of the port table on the shell
+# side, and this is how a program outside the shell reads it. Resolved from
+# this file: SRC/ → DATABASE.server.NETBOX/ → POD.database/ → PODS/.
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_STACK = os.path.dirname(_HERE)
+_PODS = os.path.dirname(os.path.dirname(_STACK))
+_K8 = os.path.join(_PODS, "POD.manager", "MANAGER.Docktor", "K8")
+ENDPOINTS_SH = os.path.join(_K8, "endpoints.sh")
+FREE_PORTS_SH = os.path.join(_K8, "free-ports.sh")
 
-UP_COMMAND = ("docker compose -f 'APK:PODS/Server:Netbox/Docker/docker-compose.yml' up -d")
+UP_COMMAND = "docker compose -f '%s' up -d" % os.path.join(
+    _STACK, "Docker", "docker-compose.yml")
 
 
 def declared_base(path=ENDPOINTS_SH):
@@ -96,7 +101,7 @@ def main():
     ap = argparse.ArgumentParser(prog="netbox_probe")
     ap.add_argument("--netbox", default=None,
                     help="base URL; defaults to the address "
-                         "'docker scripts/endpoints.sh' declares")
+                         "DockTor's K8/endpoints.sh declares")
     ap.add_argument("--token", default=os.environ.get("NETBOX_API_TOKEN", ""),
                     help="API token; defaults to $NETBOX_API_TOKEN")
     ap.add_argument("--timeout", type=float, default=5.0)
@@ -129,7 +134,7 @@ def main():
         # problems with different next steps.
         print("⚠️  [NetBox] something answered and it was not the login page. "
               "Another service may hold this port:")
-        print("   ./'APK:PODS/DockTor/SRC/docker scripts/free-ports.sh' --list")
+        print(f"   '{FREE_PORTS_SH}' --list")
         return 2
 
     # 2. What is it holding. Needs the credential.

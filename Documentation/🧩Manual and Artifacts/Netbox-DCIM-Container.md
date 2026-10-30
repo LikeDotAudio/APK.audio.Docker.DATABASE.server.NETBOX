@@ -19,18 +19,19 @@ written at `for_each_stack` in
 ```sh
 docker compose -f 'PODS/POD.database/DATABASE.server.NETBOX/Docker/docker-compose.yml' up -d
 xdg-open http://127.0.0.1:8081/                          # APKaudio / APKaudio1234!
-python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py' --netbox http://127.0.0.1:8081
+python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'
 ```
 
 …or nothing at all: `./'PODS/POD.manager/MANAGER.Docktor/SRC/APK.audio:mount.sh'`
 brings it up with the rest of the bench.
 
-**Pass `--netbox` to the probe for now.** Without it the probe looks for
-`endpoints.sh` at a path from before the pod move
-(`PODS/POD.database/DockTor/docker scripts/endpoints.sh`), finds nothing, and
-exits 3 — measured 2026-10-30. The address it would have read is the
-`emit_endpoint Netbox-App … 8081` row in
-`PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh`.
+**The probe reads its address, it does not spell it.** Without `--netbox` it
+reads the `emit_endpoint Netbox-App … 8081` row in
+`PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh`, located from the probe's own
+path. If `/login/` answers anything but 200 it exits 2 and names
+`K8/free-ports.sh`: on 2026-10-30 `Netbox-App` was exited and an unrelated host
+service held `127.0.0.1:8081`, so `/login/` was a 404 from something that is not
+NetBox.
 
 **First boot runs the database migrations and takes minutes, not seconds.** The
 web container's healthcheck has a 90-second grace for exactly that, and the
@@ -68,7 +69,7 @@ not a decision.
 
 | Question | How |
 |---|---|
-| Is it up? | `python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py' --netbox http://127.0.0.1:8081` |
+| Is it up? | `python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'` |
 | Where does it answer? | `./'PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh' Netbox-App` |
 | What routes does it have? | `./'…/K8/api.sh' Netbox-App` (needs a token) |
 | Is the queue being worked? | `./'…/K8/apps.sh' Netbox-App` (needs a token) |
@@ -175,10 +176,9 @@ lie.
 **What the compose file creates today** (measured 2026-10-30):
 `SUPERUSER_NAME=APKaudio`, `SUPERUSER_PASSWORD=APKaudio1234!`,
 `SUPERUSER_EMAIL=apk@APKaudio.com`, each overridable with the matching
-`NETBOX_SUPERUSER_*` variable. The comment above those lines in
-`Docker/docker-compose.yml` still argues for `admin` / `admin`, which was the
-default on 2026-09-07 (before that, `DEV.NETBOX.ADMIN`); the values changed and
-the argument did not. **The security of this stack is the loopback bind and
+`NETBOX_SUPERUSER_*` variable, and the comment above those lines in
+`Docker/docker-compose.yml` argues for exactly these values (until 2026-10-30
+it still argued for the old `admin` / `admin`). **The security of this stack is the loopback bind and
 this section, never the strength of that string.**
 
 Changing the line in `docker-compose.yml` does nothing to a stack that has

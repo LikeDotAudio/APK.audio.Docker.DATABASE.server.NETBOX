@@ -39,7 +39,7 @@
 ```sh
 docker compose -f 'PODS/POD.database/DATABASE.server.NETBOX/Docker/docker-compose.yml' up -d
 xdg-open http://127.0.0.1:8081/          # APKaudio / APKaudio1234!  (NETBOX_SUPERUSER_* override)
-python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py' --netbox http://127.0.0.1:8081
+python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'
 ```
 
 DockTor brings it up with the rest of the bench (`NETBOX_COMPOSE_FILE` in
@@ -55,8 +55,9 @@ container Netbox-App is unhealthy` on a cold volume usually means "still migrati
 `0` answered · `1` nothing answered · `2` answered and refused (or something else holds the port) ·
 `3` no address known. The token defaults to `$NETBOX_API_TOKEN`.
 
-**Pass `--netbox` today.** Without it the probe resolves `endpoints.sh` through a pre-pod path
-(`PODS/POD.database/DockTor/docker scripts/endpoints.sh`) and exits 3 every time.
+Without `--netbox` the probe reads the address off the `emit_endpoint Netbox-App` row in
+`PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh`, resolved from its own path. A `404` on `/login/` exits 2 and
+names DockTor's `K8/free-ports.sh`: something else holds `127.0.0.1:8081`.
 
 ### Testing
 
