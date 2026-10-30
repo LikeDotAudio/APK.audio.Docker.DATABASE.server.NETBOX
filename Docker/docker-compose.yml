@@ -90,16 +90,17 @@ services:
       # that comes up with a login page nobody can get past is an address the
       # dashboard lists and nobody can open. The entrypoint creates the user only
       # when the username does not exist, so this is not a reset per restart.
-      # THE DEFAULT IS admin / admin, DELIBERATELY THE WEAKEST PASSWORD THERE IS:
-      # a credential you have to look up in this file is one more step between
+      # THE DEFAULT IS APKaudio / APKaudio1234!, A DEV CREDENTIAL IN A PUBLIC
+      # REPOSITORY ON PURPOSE: a login you cannot find is one more step between
       # the row and the room, and the security of this stack is the loopback bind
-      # and the SECURITY note above, never this string.
-      # CHANGING THIS LINE ON A LIVE STACK DOES NOTHING by itself. To move an
-      # already-created superuser onto it:
+      # and the SECURITY note above, never this string. Override with
+      # NETBOX_SUPERUSER_NAME / NETBOX_SUPERUSER_PASSWORD before the first boot.
+      # CHANGING THESE LINES ON A LIVE STACK DOES NOTHING by itself. To move an
+      # already-created superuser onto them:
       #     docker exec Netbox-App /opt/netbox/venv/bin/python \
       #       /opt/netbox/netbox/manage.py shell -c \
       #       "from django.contrib.auth import get_user_model as g; \
-      #        u=g().objects.get(username='admin'); u.set_password('admin'); u.save()"
+      #        u=g().objects.get(username='APKaudio'); u.set_password('APKaudio1234!'); u.save()"
       SKIP_SUPERUSER: ${NETBOX_SKIP_SUPERUSER:-false}
       SUPERUSER_NAME: ${NETBOX_SUPERUSER_NAME:-APKaudio}
       SUPERUSER_EMAIL: ${NETBOX_SUPERUSER_EMAIL:-apk@APKaudio.com}
@@ -144,11 +145,14 @@ services:
       # LOOPBACK — see the SECURITY note. 8081 because 8080 is the portal and
       # 8100 the BareMetal supervisor; the container side stays 8080, which is
       # what the image serves granian on and what the healthcheck asks.
-      # ⚠️ THIS LINE IS ONE FACT IN FIVE PLACES and section B of
-      #    .apk.scripts/audit_netbox_alignment.py asserts all five agree: these
-      #    two ports, the healthcheck below, the three emit_endpoint Netbox-App
-      #    rows in endpoints.sh, the address netbox_probe.py reads back, and
-      #    DEFAULT_BASE compiled into the Rust crate.
+      # ⚠️ THIS LINE IS ONE FACT IN FOUR PLACES, and nothing checks they agree
+      #    (the old audit script is gone): these two ports, the healthcheck
+      #    below, the three emit_endpoint Netbox-App rows in
+      #    POD.manager/MANAGER.Docktor/K8/endpoints.sh (which netbox_probe.py
+      #    reads back), and DEFAULT_BASE compiled into PLUGIN.NETBOX's crate.
+      # ⚠️ IF /login/ ANSWERS 404 HERE, IT IS NOT NETBOX: on 2026-10-30
+      #    Netbox-App was exited and an unrelated host service held
+      #    127.0.0.1:8081. netbox_probe.py exits 2 and names free-ports.sh.
       - "127.0.0.1:8081:8080"
     volumes:
       - type: volume
