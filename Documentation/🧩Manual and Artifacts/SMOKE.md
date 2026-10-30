@@ -17,4 +17,4 @@ Is `DATABASE.server.NETBOX` deployed? Written by `.apk.scripts/smoke.py` from th
 
 Re-run: `python3 .apk.scripts/smoke.py PODS/POD.database/DATABASE.server.NETBOX`
 
-<!-- smoke:sig aef5e2a17494 since 2026-10-30 12:51 EDT -->
+<!-- smoke:sig 3d71f4e98d74 since 2026-10-30 12:51 EDT -->
