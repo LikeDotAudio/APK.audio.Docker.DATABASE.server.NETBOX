@@ -30,9 +30,9 @@
 | `Docker/docker-compose.yml` | The whole stack. Every setting is a `${NETBOX_*:-default}` variable, each with its reason at its own line |
 | `SRC/upstream.json` | The pin: image tags, digests, measured date, what was taken from and dropped from `netbox-docker` |
 | `SRC/netbox_probe.py` | One HTTP question — is NetBox there, and (with a token) what version and how many rq workers |
-| `DOCS/🧩Manual and Artifacts/Netbox-DCIM-Container.md` | The manual: first boot, tokens, the Publication button, the security posture |
-| `DOCS/🤝Standards and Protocols/SWITCH_PORTS_ROW.md` | The `ports` vs `ports-vendor` leaf ruling for switch agents |
-| `DOCS/CONTRACTS.md` | What this stack does (and does not) put on the bus |
+| `Documentation/🧩Manual and Artifacts/Netbox-DCIM-Container.md` | The manual: first boot, tokens, the Publication button, the security posture |
+| `Documentation/🤝Standards and Protocols/SWITCH_PORTS_ROW.md` | The `ports` vs `ports-vendor` leaf ruling for switch agents |
+| `Documentation/CONTRACTS.md` | What this stack does (and does not) put on the bus |
 
 ## Run
 
