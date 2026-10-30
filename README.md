@@ -3,6 +3,7 @@
 [NetBox](https://github.com/netbox-community/netbox) (DCIM + IPAM) as a stack of its own:
 **five upstream containers, no Dockerfile, no bind mount, one address on loopback**. It answers
 *what is on the bench, and where* — sites, racks, devices, interfaces, cables, addresses, VLANs.
+The wiki — principles, architecture, delivery, the manual — is in [Documentation/](Documentation/README.md).
 
 | | |
 |---|---|

@@ -7,5 +7,7 @@ How to use it and how it is built.
 <!-- wiki:index -->
 | Page | What |
 |---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture — DATABASE.server.NETBOX |
 | [Netbox-DCIM-Container.md](Netbox-DCIM-Container.md) | The NetBox container — the bench's inventory of record |
+| [SMOKE.md](SMOKE.md) | Smoke test — DATABASE.server.NETBOX |
 <!-- /wiki:index -->
