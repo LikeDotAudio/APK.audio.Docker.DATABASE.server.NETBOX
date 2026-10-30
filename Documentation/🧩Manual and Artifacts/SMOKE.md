@@ -4,12 +4,12 @@ Is `DATABASE.server.NETBOX` deployed? Written by `.apk.scripts/smoke.py` from th
 
 ← [Wiki home](../README.md)
 
-**❌ FAIL** — 5/6 checks, since 2026-10-30 12:51 EDT
+**✅ PASS** — 6/6 checks, since 2026-10-30 14:35 EDT
 
 | Check | Target | Result | Detail |
 |---|---|---|---|
 | pushed | [APK.audio.Docker.DATABASE.server.NETBOX](https://github.com/LikeDotAudio/APK.audio.Docker.DATABASE.server.NETBOX.git) | ✅ | HEAD is on origin |
-| container | `Netbox-App` | ❌ | exited, unhealthy |
+| container | `Netbox-App` | ✅ | running, healthy |
 | container | `Netbox-Postgres` | ✅ | running, healthy |
 | container | `Netbox-Valkey` | ✅ | running, healthy |
 | container | `Netbox-Valkey-Cache` | ✅ | running, healthy |
@@ -17,4 +17,4 @@ Is `DATABASE.server.NETBOX` deployed? Written by `.apk.scripts/smoke.py` from th
 
 Re-run: `python3 .apk.scripts/smoke.py PODS/POD.database/DATABASE.server.NETBOX`
 
-<!-- smoke:sig 3d71f4e98d74 since 2026-10-30 12:51 EDT -->
+<!-- smoke:sig 3fcd175642e7 since 2026-10-30 14:35 EDT -->

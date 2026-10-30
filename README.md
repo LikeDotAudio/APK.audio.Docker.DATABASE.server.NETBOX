@@ -99,5 +99,5 @@ No plans live here. Open work for this stack is on the ecosystem roadmap,
 `Documentation/🛣Roadmap/roadmap.htm` in the APK.audio repository.
 
 <!-- wiki:smoke -->
-**Smoke test** — ❌ FAIL 5/6 since 2026-10-30 12:51 EDT — [results](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)
+**Smoke test** — ✅ PASS 6/6 since 2026-10-30 14:35 EDT — [results](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)
 <!-- /wiki:smoke -->
