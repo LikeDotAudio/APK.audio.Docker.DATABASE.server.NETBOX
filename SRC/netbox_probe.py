@@ -3,7 +3,7 @@
 # MIT Licence. Full text in LICENSE at the root.
 """One question over HTTP: is there a NetBox there, and what is it holding?
 
-    python3 'APK:PODS/Server:Netbox/SRC/netbox_probe.py'
+    python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'
     python3 '…/netbox_probe.py' --token "$NETBOX_API_TOKEN"
     python3 '…/netbox_probe.py' --netbox http://10.0.0.9:8081
 

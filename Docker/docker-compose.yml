@@ -1,7 +1,7 @@
-# Server:Netbox — the DCIM/IPAM of record. What is on the bench, and where.
-#     docker compose -f 'APK:PODS/Server:Netbox/Docker/docker-compose.yml' up -d
-#     xdg-open http://127.0.0.1:8081/            # the UI  (admin / admin)
-#     python3 'APK:PODS/Server:Netbox/SRC/netbox_probe.py'
+# DATABASE.server.NETBOX — the DCIM/IPAM of record. What is on the bench, and where.
+#     docker compose -f 'PODS/POD.database/DATABASE.server.NETBOX/Docker/docker-compose.yml' up -d
+#     xdg-open http://127.0.0.1:8081/            # the UI  (APKaudio / APKaudio1234! — see SUPERUSER_* below)
+#     python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'
 # NOTHING IS BUILT HERE: five containers, five upstream images, no Dockerfile and
 # no bind mount. netboxcommunity/netbox ships a configuration.py written entirely
 # out of the environment, so every value this stack sets is a variable below. If

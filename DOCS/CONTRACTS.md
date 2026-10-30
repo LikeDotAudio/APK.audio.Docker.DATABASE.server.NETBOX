@@ -1,38 +1,32 @@
-# Contract Bindings Specification — `DATABASE.server.NETBOX`
+# Contract Bindings — `DATABASE.server.NETBOX`
 
-Part of the **APK.audio** system-wide contracts enforcer framework (`APK:PODS/contracts`).
-
----
-
-## 📜 Contract Binding Philosophy
-
-All messages, heartbeats, state announcements, and control commands in `DATABASE.server.NETBOX` MUST conform strictly to the global contract rules defined in `APK:PODS/contracts`.
-
-### 1. Mailbox Topic Structure
-- **`incoming/{leaf}`** (*Module -> Bus*): Reports item state, telemetry, discoveries, and test results.
-- **`outgoing/{leaf}`** (*Bus -> Module*): Subscribes to commands, setpoints, and test executions.
-
-```text
-APK.audio/System/Protocols/DATABASE.server.NETBOX/incoming/{state,detail,interface,telemetry,discovered,selftest_result}
-APK.audio/System/Protocols/DATABASE.server.NETBOX/outgoing/{command,enable,selftest_run}
-```
-
-### 2. Retain Policy Rules
-- **Conclusions & Positions (`retain = True`)**: `state`, `detail`, `interface`, `selftest`, `selftest_result`, `enable`.
-- **Samples & Gestures (`retain = False`)**: `telemetry`, `discovered`, `command`, `selftest_run`.
+Part of the **APK.audio** contracts framework (`contracts/` at the APK.audio repository root:
+`@apkaudio/contracts` for TypeScript, `apkaudio-contracts` for Rust, `apkaudio_contracts` for Python).
 
 ---
 
-## 🔌 Language Binding Integrations
+## This stack has no bus binding
 
-- **Rust**: Link `apkaudio-contracts` crate (`APK:PODS/contracts/rust`)
-- **TypeScript / Node**: Import `@apkaudio/contracts` package (`APK:PODS/contracts`)
-- **Python**: Import `apkaudio_contracts` module (`APK:PODS/contracts/python`)
+Nothing in this repository connects to the MQTT broker. The five containers are unmodified upstream
+images (`Docker/docker-compose.yml`) and `SRC/netbox_probe.py` speaks HTTP only. So there is no
+`APK.audio/System/Protocols/DATABASE.server.NETBOX/...` mailbox, and nothing here publishes or
+subscribes to one.
 
----
+## Where NetBox meets the bus
 
-## 🛡️ Enforced Verification
-Run the system contracts validator:
-```bash
-./.apk.scripts/check.sh comprotocols
-```
+The bus face of NetBox is a separate stack, `PODS/POD.THICK/PLUGINS/PLUGIN.NETBOX`
+(crate `apkaudio-netbox`, containers `Plugin-NETBOX` and `Plugin-NETBOX-Sync`). It reaches
+`http://Netbox-App:8080` over the `apk-audio_default` network and owns whatever topics it publishes
+under `APK.audio/System/Protocols/netbox/...`. Its contract is documented in that repository.
+
+## The contract this stack does keep
+
+- **HTTP on `127.0.0.1:8081`** → container `8080`. `/login/` is the only anonymous page; `/api/` and
+  `/graphql/` require a token sent as `Authorization: Token <key>`.
+- **The address is declared once for the shell side** in
+  `PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh` (`emit_endpoint Netbox-App 8080/tcp 8081 …`).
+
+## Validation
+
+The contracts validator runs from the repository root: `npm --prefix contracts run validate`.
+It has nothing of this stack's to check.

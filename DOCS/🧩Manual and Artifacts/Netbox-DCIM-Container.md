@@ -1,6 +1,6 @@
 # The NetBox container — the bench's inventory of record
 
-`APK:DOCKERS/Server:Netbox/` runs [NetBox](https://github.com/netbox-community/netbox)
+`PODS/POD.database/DATABASE.server.NETBOX/` runs [NetBox](https://github.com/netbox-community/netbox)
 as a stack of its own: **five upstream containers, no Dockerfile, no bind mount,
 one address on loopback**. It answers the question this repository asks
 constantly and had nowhere to write down — *what is on the bench, and where* —
@@ -10,20 +10,27 @@ interfaces, cables, IP addresses, VLANs.
 It is driven by the container manager like every other stack here, so it comes
 up with the bench and a panic restores it. That decision, and its price, is
 written at `for_each_stack` in
-`APK:DOCKERS/DockTor/SRC/docker scripts/_common.sh`.
+`PODS/POD.manager/MANAGER.Docktor/K8/_common.sh`.
 
 ---
 
 ## Starting it
 
 ```sh
-docker compose -f 'APK:DOCKERS/Server:Netbox/Docker/docker-compose.yml' up -d
-xdg-open http://127.0.0.1:8081/                          # admin / admin
-python3 'APK:DOCKERS/Server:Netbox/SRC/netbox_probe.py'      # is it there
+docker compose -f 'PODS/POD.database/DATABASE.server.NETBOX/Docker/docker-compose.yml' up -d
+xdg-open http://127.0.0.1:8081/                          # APKaudio / APKaudio1234!
+python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py' --netbox http://127.0.0.1:8081
 ```
 
-…or nothing at all: `./'APK:DOCKERS/DockTor/SRC/APK.audio:mount.sh'`
+…or nothing at all: `./'PODS/POD.manager/MANAGER.Docktor/SRC/APK.audio:mount.sh'`
 brings it up with the rest of the bench.
+
+**Pass `--netbox` to the probe for now.** Without it the probe looks for
+`endpoints.sh` at a path from before the pod move
+(`PODS/POD.database/DockTor/docker scripts/endpoints.sh`), finds nothing, and
+exits 3 — measured 2026-10-30. The address it would have read is the
+`emit_endpoint Netbox-App … 8081` row in
+`PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh`.
 
 **First boot runs the database migrations and takes minutes, not seconds.** The
 web container's healthcheck has a 90-second grace for exactly that, and the
@@ -52,7 +59,7 @@ them look like they could.
 **The arrangement is upstream's, not ours.** The services, the healthchecks and
 the worker's command line follow
 [netbox-docker](https://github.com/netbox-community/netbox-docker) 5.1.0.
-`APK:DOCKERS/Server:Netbox/SRC/upstream.json` is the pin — image tags, digests, the
+`PODS/POD.database/DATABASE.server.NETBOX/SRC/upstream.json` is the pin — image tags, digests, the
 date they were measured, and the list of what we deliberately changed. A
 difference from upstream that carries no comment at its own line is a mistake,
 not a decision.
@@ -61,11 +68,11 @@ not a decision.
 
 | Question | How |
 |---|---|
-| Is it up? | `python3 'APK:DOCKERS/Server:Netbox/SRC/netbox_probe.py'` |
-| Where does it answer? | `./'APK:DOCKERS/DockTor/SRC/docker scripts/endpoints.sh' Netbox-App` |
-| What routes does it have? | `./'…/docker scripts/api.sh' Netbox-App` (needs a token) |
-| Is the queue being worked? | `./'…/docker scripts/apps.sh' Netbox-App` (needs a token) |
-| The database, by hand | `./'…/docker scripts/exec.sh' Netbox-Postgres psql -U netbox` |
+| Is it up? | `python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py' --netbox http://127.0.0.1:8081` |
+| Where does it answer? | `./'PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh' Netbox-App` |
+| What routes does it have? | `./'…/K8/api.sh' Netbox-App` (needs a token) |
+| Is the queue being worked? | `./'…/K8/apps.sh' Netbox-App` (needs a token) |
+| The database, by hand | `./'…/K8/exec.sh' Netbox-Postgres psql -U netbox` |
 
 ### The token
 
@@ -101,7 +108,7 @@ thing belongs on the thing.
 | Where it lands | the `dcim.device` or `dcim.site` picked in the toolbar select |
 | What the entry holds | the report flattened to Markdown — headings, prose, tables, verdicts, and the pictures as links to the attachments |
 | Its `kind` | read off the report's own verdict: `pass → success`, `fail → danger`, `warn → warning`, everything else `info` |
-| The code | `APK:OS/Publication/publish-out/publish-netbox.js`, gated by `./.apk.scripts/check.sh publish-netbox` |
+| The code | `PODS/POD.THIN/OS/Publication/publish-out/publish-netbox.js` |
 | Reading it back | the **NetBox** display, on the same `12 · Publish` band |
 
 **The token is not the bench's token.** The key the bench tools export is the
@@ -124,15 +131,16 @@ line and an entry typed into the NetBox UI has no such line.
 **The window writes nothing.** It is a reading instrument; the only surface here that writes is
 Publication's button, which is where somebody is standing when they have a report to file. Both
 halves take their address and token from the same
-`APK:OS/NetBox/netbox-client/` —
-one NetBox, one opinion about where it is, and one spelling of the `Authorization` header, which
-`audit_netbox_alignment.py --section A` holds to one per language.
+`PODS/POD.THIN/OS/NetBox/netbox-client/` —
+one NetBox, one opinion about where it is, and one spelling of the `Authorization` header per
+language (`netbox_auth_header` in `PODS/POD.manager/MANAGER.Docktor/K8/_common.sh` for the shell,
+`auth_header` in `SRC/netbox_probe.py` for Python).
 
 **It is the browser that connects, so the origin has to be allowed.** This is
 the only surface here that is a page rather than a program on this host, which
 is why `docker-compose.yml` carries a `CORS_ORIGIN_WHITELIST` naming the shell's
-four spellings of one origin — `http`/`https` × `127.0.0.1`/`localhost` on
-`8080`. A request from anywhere else is refused by the browser before NetBox
+spellings of its origin — `http`/`https` × `127.0.0.1`/`localhost`, on both
+`8080` and `8455`. A request from anywhere else is refused by the browser before NetBox
 sees it, and the display says so in those words. **Editing that line needs a
 `docker compose … up -d`**: an environment variable is read when the container
 starts and a running NetBox does not notice the file changing.
@@ -158,30 +166,31 @@ consequence, not a config tidy-up.
 
 ## Security posture
 
-The single published port is `127.0.0.1` only, and the stack ships as
-`admin` / `admin`. **Those are one decision, not two.** The bench's premise is
-that an address the dashboard lists is an address that opens; a login page
-nobody can get past would make the row a lie.
+The single published port is `127.0.0.1` only, and the stack ships with a
+superuser whose password is in this public repository. **Those are one
+decision, not two.** The bench's premise is that an address the dashboard lists
+is an address that opens; a login page nobody can get past would make the row a
+lie.
 
-The default was `DEV.NETBOX.ADMIN` until 2026-09-07 and the change is not a
-weakening — that string sat in the same public compose file, so it protected
-nothing from anyone who could reach the port. What it did cost was a lookup:
-a person at the login page had to go and read a YAML file to get in. `admin` /
-`admin` removes that step and states the posture honestly. **The security of
-this stack is the loopback bind and this section, never the strength of that
-string** — on a bench where `admin`/`admin` would matter, the port is already
-published, and publishing it is the same act as exporting real values below.
+**What the compose file creates today** (measured 2026-10-30):
+`SUPERUSER_NAME=APKaudio`, `SUPERUSER_PASSWORD=APKaudio1234!`,
+`SUPERUSER_EMAIL=apk@APKaudio.com`, each overridable with the matching
+`NETBOX_SUPERUSER_*` variable. The comment above those lines in
+`Docker/docker-compose.yml` still argues for `admin` / `admin`, which was the
+default on 2026-09-07 (before that, `DEV.NETBOX.ADMIN`); the values changed and
+the argument did not. **The security of this stack is the loopback bind and
+this section, never the strength of that string.**
 
 Changing the line in `docker-compose.yml` does nothing to a stack that has
 already booted: the entrypoint creates the superuser only when the username
-does not exist, so an existing `admin` keeps whatever password it has. Move it
+does not exist, so an existing user keeps whatever password it has. Move it
 by hand:
 
 ```sh
 docker exec Netbox-App /opt/netbox/venv/bin/python \
   /opt/netbox/netbox/manage.py shell -c \
   "from django.contrib.auth import get_user_model as g; \
-   u=g().objects.get(username='admin'); u.set_password('admin'); u.save()"
+   u=g().objects.get(username='APKaudio'); u.set_password('APKaudio1234!'); u.save()"
 ```
 
 Widening the bind means exporting real values first — all of them, in the same
@@ -192,7 +201,7 @@ NETBOX_SUPERUSER_PASSWORD  NETBOX_SECRET_KEY  NETBOX_API_TOKEN_PEPPER
 NETBOX_DB_PASSWORD         NETBOX_REDIS_PASSWORD
 ```
 
-This is the same pairing `Server:Broker:MQTT/mosquitto_local.conf` states for
+This is the same pairing `PODS/POD.databus/DATABUS.Broker.MQTT/SRC/mosquitto_local.conf` states for
 `allow_anonymous true`, and it fails the same way: half of it is worse than
 neither.
 
@@ -203,4 +212,4 @@ inventory, and the disagreement is the whole of the damage.
 
 ## Where it sits in the ecosystem
 
-NetBox brings its own database and queue, and integrates with the bus via the `apkaudio-netbox` crate (`netbox-agent` and `netbox-sync`). `netbox-agent` holds a broker connection and publishes four retained leaves under `APK.audio/System/Protocols/netbox/Device/{host}/`, while `netbox-sync` maps discovered `DeviceRecord` objects into DCIM records in NetBox using authorized API keys (`APK_NETBOX_API_TOKEN`). Writing into NetBox is a deliberate, credentialed act so that the inventory of record remains trusted and authoritative.
+NetBox brings its own database and queue, and integrates with the bus via the `apkaudio-netbox` crate (`netbox-agent` and `netbox-sync`), which lives in its own stack, `PODS/POD.THICK/PLUGINS/PLUGIN.NETBOX/SRC/apkaudio-netbox` — containers `Plugin-NETBOX` and `Plugin-NETBOX-Sync`, which reach this stack as `http://Netbox-App:8080` over the `apk-audio_default` network. `netbox-agent` holds a broker connection and publishes four retained leaves under `APK.audio/System/Protocols/netbox/Device/{host}/`, while `netbox-sync` maps discovered `DeviceRecord` objects into DCIM records in NetBox using authorized API keys (`APK_NETBOX_API_TOKEN`). Writing into NetBox is a deliberate, credentialed act so that the inventory of record remains trusted and authoritative.
