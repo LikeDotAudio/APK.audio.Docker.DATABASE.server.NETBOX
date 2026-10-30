@@ -5,7 +5,7 @@
 
     python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'
     python3 '…/netbox_probe.py' --token "$NETBOX_API_TOKEN"
-    python3 '…/netbox_probe.py' --netbox http://10.0.0.9:8081
+    python3 '…/netbox_probe.py' --netbox http://10.0.0.9:8082
 
 TWO ANSWERS, AND THE SECOND NEEDS A CREDENTIAL. /login/ is the only page an
 unauthenticated client may see, so a run without a token proves the application

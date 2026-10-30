@@ -1,6 +1,6 @@
 # DATABASE.server.NETBOX — the DCIM/IPAM of record. What is on the bench, and where.
 #     docker compose -f 'PODS/POD.database/DATABASE.server.NETBOX/Docker/docker-compose.yml' up -d
-#     xdg-open http://127.0.0.1:8081/            # the UI  (APKaudio / APKaudio1234! — see SUPERUSER_* below)
+#     xdg-open http://127.0.0.1:8082/            # the UI  (APKaudio / APKaudio1234! — see SUPERUSER_* below)
 #     python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'
 # NOTHING IS BUILT HERE: five containers, five upstream images, no Dockerfile and
 # no bind mount. netboxcommunity/netbox ships a configuration.py written entirely
@@ -142,18 +142,20 @@ services:
       # LOGGER STORAGE: this container's folder on the bench-wide log volume.
       APKAUDIO_LOG_DIR: /logs/Netbox-App
     ports:
-      # LOOPBACK — see the SECURITY note. 8081 because 8080 is the portal and
-      # 8100 the BareMetal supervisor; the container side stays 8080, which is
+      # LOOPBACK — see the SECURITY note. 8082 because 8080 is the portal,
+      # 8100 the BareMetal supervisor, and 8081 was taken on the bench host by
+      # an unrelated service (2026-10-30); the container side stays 8080, which is
       # what the image serves granian on and what the healthcheck asks.
-      # ⚠️ THIS LINE IS ONE FACT IN FOUR PLACES, and nothing checks they agree
-      #    (the old audit script is gone): these two ports, the healthcheck
-      #    below, the three emit_endpoint Netbox-App rows in
-      #    POD.manager/MANAGER.Docktor/K8/endpoints.sh (which netbox_probe.py
-      #    reads back), and DEFAULT_BASE compiled into PLUGIN.NETBOX's crate.
+      # ⚠️ THIS PORT IS ONE FACT IN SEVERAL PLACES: the three emit_endpoint
+      #    Netbox-App rows in POD.manager/MANAGER.Docktor/K8/endpoints.sh
+      #    (which netbox_probe.py reads back), DEFAULT_BASE and config.ini in
+      #    PLUGIN.NETBOX's crate, and WEB.OsApi's NETBOX_URL default. The root
+      #    `./.apk.scripts/check.sh netbox-port` reads THIS line and fails on
+      #    any copy that disagrees, so move it here first, then the rest.
       # ⚠️ IF /login/ ANSWERS 404 HERE, IT IS NOT NETBOX: on 2026-10-30
-      #    Netbox-App was exited and an unrelated host service held
-      #    127.0.0.1:8081. netbox_probe.py exits 2 and names free-ports.sh.
-      - "127.0.0.1:8081:8080"
+      #    Netbox-App was exited and an unrelated host service held 8081, then
+      #    this stack's port. netbox_probe.py exits 2 and names free-ports.sh.
+      - "127.0.0.1:8082:8080"
     volumes:
       - type: volume
         source: media-files

@@ -18,7 +18,7 @@ written at `for_each_stack` in
 
 ```sh
 docker compose -f 'PODS/POD.database/DATABASE.server.NETBOX/Docker/docker-compose.yml' up -d
-xdg-open http://127.0.0.1:8081/                          # APKaudio / APKaudio1234!
+xdg-open http://127.0.0.1:8082/                          # APKaudio / APKaudio1234!
 python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'
 ```
 
@@ -26,12 +26,12 @@ python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'
 brings it up with the rest of the bench.
 
 **The probe reads its address, it does not spell it.** Without `--netbox` it
-reads the `emit_endpoint Netbox-App … 8081` row in
+reads the `emit_endpoint Netbox-App … 8082` row in
 `PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh`, located from the probe's own
 path. If `/login/` answers anything but 200 it exits 2 and names
 `K8/free-ports.sh`: on 2026-10-30 `Netbox-App` was exited and an unrelated host
-service held `127.0.0.1:8081`, so `/login/` was a 404 from something that is not
-NetBox.
+service held `127.0.0.1:8081` (then this stack's port), so `/login/` was a 404
+from something that is not NetBox. The stack moved to `8082`.
 
 **First boot runs the database migrations and takes minutes, not seconds.** The
 web container's healthcheck has a 90-second grace for exactly that, and the
@@ -45,7 +45,7 @@ same `up -d` again.
 
 | Container | Image | What it is |
 |---|---|---|
-| `Netbox-App` | `netboxcommunity/netbox` | The web application. Granian, WSGI, `8080` inside, published on `127.0.0.1:8081` |
+| `Netbox-App` | `netboxcommunity/netbox` | The web application. Granian, WSGI, `8080` inside, published on `127.0.0.1:8082` |
 | `Netbox-Worker` | the same image | `manage.py rqworker`. Drains the job queue — webhooks, scripts, reports |
 | `Netbox-Postgres` | `postgres:18-alpine` | **The inventory.** The one thing here that is not replaceable |
 | `Netbox-Valkey` | `valkey/valkey` | The job queue. `--appendonly yes`, persisted |

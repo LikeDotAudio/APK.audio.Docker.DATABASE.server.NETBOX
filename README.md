@@ -10,7 +10,7 @@ The wiki — principles, architecture, delivery, the manual — is in [Documenta
 | **Family** | DATABASE — what is stored |
 | **Category** | Third-party server (DCIM/IPAM), run unmodified from upstream images |
 | **Pipeline Stage** | 12 · Publish — the shell's Publication display files service reports here as journal entries; the NetBox display reads them back |
-| **Web Portal Entry** | `http://127.0.0.1:8081/` (loopback only) — listed by DockTor from the `emit_endpoint Netbox-App … 8081` rows in `PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh` |
+| **Web Portal Entry** | `http://127.0.0.1:8082/` (loopback only) — listed by DockTor from the `emit_endpoint Netbox-App … 8082` rows in `PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh` |
 | **Compose project** | `netbox` (its own, not `apk-audio`) |
 | **Pod** | `PODS/POD.database/` |
 
@@ -18,7 +18,7 @@ The wiki — principles, architecture, delivery, the manual — is in [Documenta
 
 | Container | Image | What it is |
 |---|---|---|
-| `Netbox-App` | `netboxcommunity/netbox:v4.7.0-5.1.0` | The web app (Granian, `8080` inside, published `127.0.0.1:8081`). The only container on two networks: `netbox` and `apk-audio_default` |
+| `Netbox-App` | `netboxcommunity/netbox:v4.7.0-5.1.0` | The web app (Granian, `8080` inside, published `127.0.0.1:8082`). The only container on two networks: `netbox` and `apk-audio_default` |
 | `Netbox-Worker` | same image, `manage.py rqworker` | Drains the job queue — webhooks, scripts, reports |
 | `Netbox-Postgres` | `postgres:18-alpine` | **The inventory.** Nothing published; volume `netbox_postgres-data` |
 | `Netbox-Valkey` | `valkey/valkey:9.1-alpine` | The job queue, `--appendonly yes`, persisted |
@@ -39,7 +39,7 @@ The wiki — principles, architecture, delivery, the manual — is in [Documenta
 
 ```sh
 docker compose -f 'PODS/POD.database/DATABASE.server.NETBOX/Docker/docker-compose.yml' up -d
-xdg-open http://127.0.0.1:8081/          # APKaudio / APKaudio1234!  (NETBOX_SUPERUSER_* override)
+xdg-open http://127.0.0.1:8082/          # APKaudio / APKaudio1234!  (NETBOX_SUPERUSER_* override)
 python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'
 ```
 
@@ -58,7 +58,7 @@ container Netbox-App is unhealthy` on a cold volume usually means "still migrati
 
 Without `--netbox` the probe reads the address off the `emit_endpoint Netbox-App` row in
 `PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh`, resolved from its own path. A `404` on `/login/` exits 2 and
-names DockTor's `K8/free-ports.sh`: something else holds `127.0.0.1:8081`.
+names DockTor's `K8/free-ports.sh`: something else holds `127.0.0.1:8082`.
 
 ### Testing
 
@@ -77,7 +77,7 @@ What this stack actually does, and where:
   `Docker/docker-compose.yml`.
 - **State lives in volumes pinned by `name:`** (Dockers law 7): all five volumes spell their names out so
   a project rename cannot re-point the inventory at an empty volume — `volumes:` block of the compose file.
-- **The loopback bind and the dev credentials are one decision.** `127.0.0.1:8081` is the only published
+- **The loopback bind and the dev credentials are one decision.** `127.0.0.1:8082` is the only published
   port, `ALLOWED_HOSTS=*` and the public default secrets are only acceptable because of it; widening the
   bind means exporting `NETBOX_SUPERUSER_PASSWORD`, `NETBOX_SECRET_KEY`, `NETBOX_API_TOKEN_PEPPER`,
   `NETBOX_DB_PASSWORD`, `NETBOX_REDIS_PASSWORD` in the same act — compose `ports:` and SECURITY note.

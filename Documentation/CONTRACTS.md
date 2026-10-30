@@ -21,10 +21,10 @@ under `APK.audio/System/Protocols/netbox/...`. Its contract is documented in tha
 
 ## The contract this stack does keep
 
-- **HTTP on `127.0.0.1:8081`** → container `8080`. `/login/` is the only anonymous page; `/api/` and
+- **HTTP on `127.0.0.1:8082`** → container `8080`. `/login/` is the only anonymous page; `/api/` and
   `/graphql/` require a token sent as `Authorization: Token <key>`.
 - **The address is declared once for the shell side** in
-  `PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh` (`emit_endpoint Netbox-App 8080/tcp 8081 …`).
+  `PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh` (`emit_endpoint Netbox-App 8080/tcp 8082 …`).
 
 ## Validation
 

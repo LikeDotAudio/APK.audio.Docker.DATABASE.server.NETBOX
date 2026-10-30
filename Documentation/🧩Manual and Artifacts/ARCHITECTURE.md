@@ -7,7 +7,7 @@ Publication button, security — is [Netbox-DCIM-Container.md](Netbox-DCIM-Conta
 
 ```sh
 docker compose -f 'PODS/POD.database/DATABASE.server.NETBOX/Docker/docker-compose.yml' up -d
-xdg-open http://127.0.0.1:8081/          # APKaudio / APKaudio1234!
+xdg-open http://127.0.0.1:8082/          # APKaudio / APKaudio1234!
 python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py' [--netbox URL] [--token KEY]
 ```
 
@@ -17,7 +17,7 @@ Needs first: external volume `apk-audio-logs` and network `apk-audio_default`. D
 ## Containers (project `netbox`, network `netbox`)
 
 ```
-                   127.0.0.1:8081
+                   127.0.0.1:8082
                          │
                   ┌──────▼──────┐   apk-audio_default   Plugin-NETBOX / Plugin-NETBOX-Sync
                   │ Netbox-App  │◀──────────────────── http://Netbox-App:8080
