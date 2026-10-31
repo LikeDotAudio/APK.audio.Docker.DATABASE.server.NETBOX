@@ -139,6 +139,17 @@ class AddressRule(unittest.TestCase):
     def test_reads_this_repos_compose_line(self):
         self.assertEqual(netbox_probe.declared_base(), "http://127.0.0.1:8082")
 
+    def test_endpoint_labels_name_the_published_port(self):
+        # The audio.apk.endpoint.* labels DockTor reads restate the port; they
+        # must name the one the ports: line publishes.
+        import re
+        with open(netbox_probe.COMPOSE_FILE, encoding="utf-8") as handle:
+            text = handle.read()
+        labels = re.findall(r'audio\.apk\.endpoint\.\d+: "\w+ (\S+)', text)
+        self.assertEqual(len(labels), 3)
+        for uri in labels:
+            self.assertTrue(uri.startswith(netbox_probe.declared_base().replace("127.0.0.1", "localhost") + "/"), uri)
+
     def test_precedence_cli_then_env_then_compose(self):
         env = {"NETBOX_URL": "http://10.0.0.9:9/"}
         self.assertEqual(netbox_probe.resolve_base("http://a:1", env), "http://a:1")

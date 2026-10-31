@@ -77,6 +77,17 @@ services:
     image: netboxcommunity/netbox:${NETBOX_VERSION:-v4.7.0-5.1.0}
     container_name: Netbox-App
     restart: unless-stopped
+    # SELF-DESCRIBED ENDPOINTS (2026-10-30 audit, DockTor #4): DockTor's
+    # K8/endpoints.sh prints these rows (docker inspect) and prints none of its
+    # own for a container that carries them, so the hand-kept rows can go.
+    # Format "<open|copy> <uri> <label>"; compose resolves ${VAR:-default}, so
+    # the port is the one this file publishes — keep it in step with the
+    # `ports:` line below (the port's one source; check.sh netbox-port).
+    labels:
+      audio.apk.purpose: "NetBox: the bench's DCIM/IPAM inventory of record (what is racked, cabled and addressed)"
+      audio.apk.endpoint.1: "open http://localhost:8082/ NetBox"
+      audio.apk.endpoint.2: "open http://localhost:8082/api/ NetBox REST API"
+      audio.apk.endpoint.3: "open http://localhost:8082/graphql/ NetBox GraphQL"
     # ON TWO NETWORKS, and only this container: its own (`netbox`, where Postgres and Valkey
     # answer and nothing else should resolve them) and apk-audio's, so Plugin-NETBOX and
     # Plugin-NETBOX-Sync reach it as http://Netbox-App:8080. The published port is 127.0.0.1
