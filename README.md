@@ -78,7 +78,7 @@ of `bumping` in `SRC/upstream.json`; add a route or field to the JSON the day th
 python3 -m unittest discover -s 'PODS/POD.database/DATABASE.server.NETBOX/SRC/tests' -v
 ```
 
-17 tests against a stub NetBox (stdlib `http.server`, no docker): the probe's exit codes 0/1/2/3, the address rule
+19 tests against a stub NetBox (stdlib `http.server`, no docker): the probe's exit codes 0/1/2/3, the address rule
 (`--netbox` > `$NETBOX_URL` > the compose line, and no read of another repository), the missing-network hint, and
 `api_contract.py` passing, failing on a missing field or a major bump, and its 1/2 codes. Nothing is built; also
 `docker compose -f Docker/docker-compose.yml config -q`, and the probe against the running stack.

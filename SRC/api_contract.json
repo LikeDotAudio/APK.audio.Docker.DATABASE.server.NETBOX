@@ -1,5 +1,5 @@
 {
-  "_": "WHAT PLUGIN.NETBOX (apkaudio-netbox: api.rs, dcim.rs, sync.rs) READS FROM NETBOX'S REST API — the shapes a tag bump in upstream.json must keep. api_contract.py asks every route here and asserts the shape. Add a route or a field here the day the plugin starts parsing it; the plugin's own tests stub NetBox, so this is the only check against the real thing.",
+  "_": "WHAT PLUGIN.NETBOX (apkaudio-netbox: api.rs, dcim.rs TABLES, sync.rs) READS FROM NETBOX'S REST API — the shapes a tag bump in upstream.json must keep. api_contract.py asks every route here and asserts the shape. `fields`/`required` must be present (the plugin cannot work without them); `optional` are read by dcim.rs's TABLES with a null fallback, so their absence is reported as a warning, not a failure. Keep in step with dcim.rs TABLES the day the plugin starts reading a field; the plugin's own tests stub NetBox, so this is the only check against the real thing.",
   "netbox_major": 4,
   "status": {
     "path": "status/",
@@ -9,18 +9,100 @@
       "python-version": "str",
       "rq-workers-running": "int",
       "plugins": "dict"
-    }
+    },
+    "optional": [
+      "netbox-full-version",
+      "hostname"
+    ]
   },
   "lists": {
-    "_": "Every list route answers {count, results}; a row, when there is one, carries these fields (api.rs list/count, dcim.rs, sync.rs).",
-    "dcim/sites/": ["id", "name", "slug"],
-    "dcim/racks/": ["id", "name", "u_height"],
-    "dcim/manufacturers/": ["id", "name"],
-    "dcim/device-types/": ["id", "model"],
-    "dcim/device-roles/": ["id", "name"],
-    "dcim/devices/": ["id", "name", "serial", "asset_tag"],
-    "dcim/interfaces/": ["id", "name"],
-    "dcim/cables/": ["id"],
-    "ipam/ip-addresses/": ["id", "address", "family"]
+    "_": "Every list route answers {count, results}; a row, when there is one, carries `required` and (warned if absent) `optional`.",
+    "dcim/sites/": {
+      "required": [
+        "id",
+        "name",
+        "slug"
+      ],
+      "optional": [
+        "status",
+        "device_count",
+        "rack_count"
+      ]
+    },
+    "dcim/racks/": {
+      "required": [
+        "id",
+        "name",
+        "u_height"
+      ],
+      "optional": [
+        "site",
+        "status",
+        "device_count"
+      ]
+    },
+    "dcim/manufacturers/": {
+      "required": [
+        "id",
+        "name"
+      ],
+      "optional": []
+    },
+    "dcim/device-types/": {
+      "required": [
+        "id",
+        "model"
+      ],
+      "optional": []
+    },
+    "dcim/device-roles/": {
+      "required": [
+        "id",
+        "name"
+      ],
+      "optional": []
+    },
+    "dcim/devices/": {
+      "required": [
+        "id",
+        "name",
+        "serial",
+        "asset_tag"
+      ],
+      "optional": [
+        "status",
+        "site",
+        "rack",
+        "position",
+        "role",
+        "device_type",
+        "primary_ip"
+      ]
+    },
+    "dcim/interfaces/": {
+      "required": [
+        "id",
+        "name"
+      ],
+      "optional": []
+    },
+    "dcim/cables/": {
+      "required": [
+        "id"
+      ],
+      "optional": []
+    },
+    "ipam/ip-addresses/": {
+      "required": [
+        "id",
+        "address",
+        "family"
+      ],
+      "optional": [
+        "status",
+        "dns_name",
+        "assigned_object"
+      ]
+    }
   }
 }

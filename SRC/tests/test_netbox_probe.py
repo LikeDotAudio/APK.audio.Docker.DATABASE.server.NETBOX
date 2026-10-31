@@ -25,11 +25,14 @@ import netbox_probe  # noqa: E402
 TOKEN = "stub-token"
 STATUS = {"netbox-version": "4.7.0", "django-version": "5.2", "python-version": "3.12",
           "rq-workers-running": 1, "plugins": {}}
+STATUS = dict(STATUS, **{"netbox-full-version": "4.7.0-Docker-5.1.0", "hostname": "nb"})
 ROWS = {
-    "dcim/sites/": {"id": 1, "name": "Bench", "slug": "bench"},
-    "dcim/racks/": {"id": 1, "name": "R1", "u_height": 42},
-    "dcim/devices/": {"id": 1, "name": "visa:x", "serial": "US1", "asset_tag": "visa:x"},
-    "ipam/ip-addresses/": {"id": 1, "address": "10.0.0.2/24", "family": {"value": 4}},
+    "dcim/sites/": {"id": 1, "name": "Bench", "slug": "bench", "status": {}, "device_count": 1, "rack_count": 1},
+    "dcim/racks/": {"id": 1, "name": "R1", "u_height": 42, "site": {}, "status": {}, "device_count": 1},
+    "dcim/devices/": {"id": 1, "name": "visa:x", "serial": "US1", "asset_tag": "visa:x", "status": {},
+                      "site": {}, "rack": None, "position": None, "role": {}, "device_type": {}, "primary_ip": None},
+    "ipam/ip-addresses/": {"id": 1, "address": "10.0.0.2/24", "family": {"value": 4}, "status": {},
+                           "dns_name": "", "assigned_object": None},
 }
 
 
@@ -184,6 +187,19 @@ class ApiContract(unittest.TestCase):
             code, out = run(api_contract.main, "--netbox", base, "--token", TOKEN)
         self.assertEqual(code, 2, out)
         self.assertIn("dcim/devices/: a row lacks serial, asset_tag", out)
+
+    def test_holds_with_no_warning_when_every_read_field_is_there(self):
+        with stub() as base:
+            code, out = run(api_contract.main, "--netbox", base, "--token", TOKEN)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("⚠️", out)
+
+    def test_an_absent_optional_field_warns_but_holds(self):
+        rows = dict(ROWS, **{"dcim/sites/": {"id": 1, "name": "Bench", "slug": "bench"}})
+        with stub(rows=rows) as base:
+            code, out = run(api_contract.main, "--netbox", base, "--token", TOKEN)
+        self.assertEqual(code, 0, out)
+        self.assertIn("dcim/sites/: a row has no status, device_count, rack_count", out)
 
     def test_a_major_bump_is_flagged(self):
         with stub(status_doc=dict(STATUS, **{"netbox-version": "5.0.1"})) as base:

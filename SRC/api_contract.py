@@ -30,12 +30,16 @@ CONTRACT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 TYPES = {"str": str, "int": int, "dict": dict, "list": list}
 
 
-def check(base, token, contract, timeout=5.0, get=netbox_probe.get):
+def check(base, token, contract, timeout=5.0, get=netbox_probe.get, warnings=None):
     """[problems] for one NetBox — empty means the contract holds.
+
+    `optional` fields that are absent go to `warnings` (a list, if given):
+    the plugin falls back to null for them, so they never fail the check.
 
     Raises OSError/URLError when nothing answers (the caller's exit 1).
     """
     problems = []
+    warnings = [] if warnings is None else warnings
 
     def ask(path):
         status, body = get("%s/api/%s" % (base, path), token, timeout)
@@ -57,6 +61,9 @@ def check(base, token, contract, timeout=5.0, get=netbox_probe.get):
             if not isinstance(document.get(field), TYPES[kind]):
                 problems.append("status/: `%s` is not a %s (got %r)"
                                 % (field, kind, document.get(field)))
+        for field in spec.get("optional", []):
+            if field not in document:
+                warnings.append("status/: `%s` is absent (the plugin reads it as null)" % field)
         version = str(document.get("netbox-version", ""))
         if version.split(".")[0].lstrip("v") != str(contract["netbox_major"]):
             problems.append("status/: netbox-version %s is not major %s — the "
@@ -75,10 +82,16 @@ def check(base, token, contract, timeout=5.0, get=netbox_probe.get):
         if not isinstance(rows, list):
             problems.append("%s: no `results` list" % path)
             continue
+        required = fields["required"] if isinstance(fields, dict) else fields
+        optional = fields.get("optional", []) if isinstance(fields, dict) else []
         for row in rows[:1]:
-            missing = [f for f in fields if f not in row]
+            missing = [f for f in required if f not in row]
             if missing:
                 problems.append("%s: a row lacks %s" % (path, ", ".join(missing)))
+            absent = [f for f in optional if f not in row]
+            if absent:
+                warnings.append("%s: a row has no %s (the plugin reads null)"
+                                % (path, ", ".join(absent)))
     return problems
 
 
@@ -105,13 +118,16 @@ def main(argv=None):
 
     print("🌐 [NetBox] checking %s against %s" % (base, args.contract))
     try:
-        problems = check(base, args.token, contract, args.timeout)
+        warnings = []
+        problems = check(base, args.token, contract, args.timeout, warnings=warnings)
     except PermissionError as refused:
         print("🔒 [NetBox] %s — the token was refused" % refused)
         return 2
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         print("❌ [NetBox] %s" % exc)
         return 1
+    for warning in warnings:
+        print("⚠️  %s" % warning)
     for problem in problems:
         print("❌ %s" % problem)
     if problems:

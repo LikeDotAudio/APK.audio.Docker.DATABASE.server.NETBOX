@@ -169,11 +169,11 @@ services:
       # ⚠️ THIS LINE IS THE PORT'S ONE SOURCE (audit 2026-10-30), kept in
       #    the literal `"127.0.0.1:<port>:8080"` form because it is READ:
       #    netbox_probe.py and api_contract.py take it from here (after
-      #    --netbox / $NETBOX_URL), and the root `check.sh netbox-port` checks
-      #    every remaining copy against it — the three emit_endpoint Netbox-App
-      #    rows in DockTor's K8/endpoints.sh, DEFAULT_BASE and config.ini in
-      #    PLUGIN.NETBOX's crate, and WEB.OsApi's NETBOX_URL default (each
-      #    asked to read it or $NETBOX_URL instead). Move it here first.
+      #    --netbox / $NETBOX_URL); the audio.apk.endpoint labels above restate
+      #    it and a unit test holds them to it. PLUGIN.NETBOX and WEB.OsApi no
+      #    longer restate it ($NETBOX_URL); DockTor's three emit_endpoint rows
+      #    go once Netbox-App is recreated with the labels, and the root
+      #    `check.sh netbox-port` checks what is left. Move it here first.
       # ⚠️ IF /login/ ANSWERS 404 HERE, IT IS NOT NETBOX: on 2026-10-30
       #    Netbox-App was exited and an unrelated host service held 8081, then
       #    this stack's port. netbox_probe.py exits 2 and names free-ports.sh.
