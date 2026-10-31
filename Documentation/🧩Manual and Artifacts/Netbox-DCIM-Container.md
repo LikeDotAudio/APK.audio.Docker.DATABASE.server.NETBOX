@@ -22,7 +22,7 @@ xdg-open http://127.0.0.1:8082/                          # APKaudio / APKaudio12
 python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'
 ```
 
-…or nothing at all: `./'PODS/POD.manager/MANAGER.Docktor/SRC/APK.audio:mount.sh'`
+…or nothing at all: `./'PODS/POD.manager/MANAGER.Docktor/SRC/APK.audio.mount.sh'`
 brings it up with the rest of the bench.
 
 **The probe reads its address, it does not spell it.** Without `--netbox` it
