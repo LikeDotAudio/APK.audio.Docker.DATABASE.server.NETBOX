@@ -11,7 +11,8 @@ xdg-open http://127.0.0.1:8082/          # APKaudio / APKaudio1234!
 python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py' [--netbox URL] [--token KEY]
 ```
 
-Needs first: external volume `apk-audio-logs` and network `apk-audio_default`. DockTor starts it with the bench
+Needs first: the network `apk-audio_default` (external). The log volume `apk-audio-logs` is declared identical to
+its owner's bind, so a clean-host `up` creates it correctly. DockTor starts it with the bench
 (`NETBOX_COMPOSE_FILE` via `stack_compose_file_into` in `PODS/POD.manager/MANAGER.Docktor/K8/_common.sh`).
 
 ## Containers (project `netbox`, network `netbox`)
@@ -43,15 +44,18 @@ Needs first: external volume `apk-audio-logs` and network `apk-audio_default`. D
 | `Docker/docker-compose.yml` | the whole stack; every setting a `${NETBOX_*:-default}` |
 | `SRC/upstream.json` | pin: tags, digests, measured date, what was taken from / dropped from netbox-docker |
 | `SRC/netbox_probe.py` | `GET /login/`, then (with a token) `GET /api/status/`; exit 0 answered, 1 nothing, 2 refused or wrong service, 3 no address |
+| `SRC/api_contract.py`, `SRC/api_contract.json` | on a bump: `/api/status/` + every list route PLUGIN.NETBOX reads (`?limit=1`), fields asserted; same exit codes |
+| `SRC/tests/test_netbox_probe.py` | unit tests for both against a stub NetBox |
 | `Documentation/CONTRACTS.md` | no bus binding; the HTTP contract |
 | `Documentation/🤝Standards and Protocols/SWITCH_PORTS_ROW.md` | the `ports` vs `ports-vendor` leaf ruling |
 
 ## The probe's address
 
-`declared_base()` reads `PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh` (path derived from the probe's own
-location: `SRC/` → stack → `POD.database/` → `PODS/`), joins `\`-continued lines, and takes the port and URI template
-of the `emit_endpoint Netbox-App … "NetBox"` row. It never runs the script, so it answers on a bench where docker is
-down.
+`resolve_base()`: `--netbox`, else `$NETBOX_URL`, else `declared_base()`, which reads the `"127.0.0.1:<port>:8080"`
+line of this stack's own `Docker/docker-compose.yml` (path derived from the probe's own location). That line is the
+port's one source; the probe reads no other repository, and never runs compose, so it answers on a bench where docker
+is down. When nothing answers it also asks `docker network inspect apk-audio_default` and says if the network is
+missing (`network_hint()`).
 
 ## Who talks to it
 

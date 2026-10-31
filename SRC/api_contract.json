@@ -1,0 +1,26 @@
+{
+  "_": "WHAT PLUGIN.NETBOX (apkaudio-netbox: api.rs, dcim.rs, sync.rs) READS FROM NETBOX'S REST API — the shapes a tag bump in upstream.json must keep. api_contract.py asks every route here and asserts the shape. Add a route or a field here the day the plugin starts parsing it; the plugin's own tests stub NetBox, so this is the only check against the real thing.",
+  "netbox_major": 4,
+  "status": {
+    "path": "status/",
+    "fields": {
+      "netbox-version": "str",
+      "django-version": "str",
+      "python-version": "str",
+      "rq-workers-running": "int",
+      "plugins": "dict"
+    }
+  },
+  "lists": {
+    "_": "Every list route answers {count, results}; a row, when there is one, carries these fields (api.rs list/count, dcim.rs, sync.rs).",
+    "dcim/sites/": ["id", "name", "slug"],
+    "dcim/racks/": ["id", "name", "u_height"],
+    "dcim/manufacturers/": ["id", "name"],
+    "dcim/device-types/": ["id", "model"],
+    "dcim/device-roles/": ["id", "name"],
+    "dcim/devices/": ["id", "name", "serial", "asset_tag"],
+    "dcim/interfaces/": ["id", "name"],
+    "dcim/cables/": ["id"],
+    "ipam/ip-addresses/": ["id", "address", "family"]
+  }
+}

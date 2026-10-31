@@ -45,6 +45,7 @@
     "docker pull netboxcommunity/netbox:<new tag> && docker image inspect --format '{{index .RepoDigests 0}}' netboxcommunity/netbox:<new tag>",
     "curl -sL https://raw.githubusercontent.com/netbox-community/netbox-docker/release/docker-compose.yml   # what upstream changed about the ARRANGEMENT, which is the half a digest cannot tell you",
     "docker compose -f 'PODS/POD.database/DATABASE.server.NETBOX/Docker/docker-compose.yml' up -d   # the entrypoint runs the migrations; watch Netbox-App's log rather than assuming",
-    "python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'"
+    "python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'",
+    "NETBOX_API_TOKEN=… python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/api_contract.py'   # the shapes PLUGIN.NETBOX parses (SRC/api_contract.json) still answer; a failure here is a plugin change before the bump lands"
   ]
 }

@@ -10,7 +10,7 @@ The wiki — principles, architecture, delivery, the manual — is in [Documenta
 | **Family** | DATABASE — what is stored |
 | **Category** | Third-party server (DCIM/IPAM), run unmodified from upstream images |
 | **Pipeline Stage** | 12 · Publish — the shell's Publication display files service reports here as journal entries; the NetBox display reads them back |
-| **Web Portal Entry** | `http://127.0.0.1:8082/` (loopback only) — listed by DockTor from the `emit_endpoint Netbox-App … 8082` rows in `PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh` |
+| **Web Portal Entry** | `http://127.0.0.1:8082/` (loopback only) — the port's one source is the `ports:` line in `Docker/docker-compose.yml`; DockTor lists it from its `emit_endpoint Netbox-App … 8082` rows, which the root `check.sh netbox-port` holds to that line |
 | **Compose project** | `netbox` (its own, not `apk-audio`) |
 | **Pod** | `PODS/POD.database/` |
 
@@ -31,6 +31,8 @@ The wiki — principles, architecture, delivery, the manual — is in [Documenta
 | `Docker/docker-compose.yml` | The whole stack. Every setting is a `${NETBOX_*:-default}` variable, each with its reason at its own line |
 | `SRC/upstream.json` | The pin: image tags, digests, measured date, what was taken from and dropped from `netbox-docker` |
 | `SRC/netbox_probe.py` | One HTTP question — is NetBox there, and (with a token) what version and how many rq workers |
+| `SRC/api_contract.py` + `SRC/api_contract.json` | The API-compatibility check for every `upstream.json` bump: `/api/status/` and every list route PLUGIN.NETBOX reads, asserted against the fields it parses (token needed) |
+| `SRC/tests/` | Unit tests for both against a stub NetBox (stdlib, no docker) |
 | `Documentation/🧩Manual and Artifacts/Netbox-DCIM-Container.md` | The manual: first boot, tokens, the Publication button, the security posture |
 | `Documentation/🤝Standards and Protocols/SWITCH_PORTS_ROW.md` | The `ports` vs `ports-vendor` leaf ruling for switch agents |
 | `Documentation/CONTRACTS.md` | What this stack does (and does not) put on the bus |
@@ -44,8 +46,10 @@ python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'
 ```
 
 DockTor brings it up with the rest of the bench (`NETBOX_COMPOSE_FILE` in
-`PODS/POD.manager/MANAGER.Docktor/K8/_common.sh`). The stack needs two things that exist first: the
-external volume `apk-audio-logs` and the network `apk-audio_default`.
+`PODS/POD.manager/MANAGER.Docktor/K8/_common.sh`). The log volume `apk-audio-logs` is declared exactly as its owner
+(DATABASE.volume.Log-STORAGE) declares it, so a clean-host `up` from the checkout root makes the right bind. The
+network `apk-audio_default` stays `external: true` (it is apk-audio's) and must exist first; when it does not, the
+probe's exit 1 says so.
 
 First boot runs the migrations — the web healthcheck allows 90 s, and a `dependency failed to start:
 container Netbox-App is unhealthy` on a cold volume usually means "still migrating"; run `up -d` again.
@@ -56,14 +60,28 @@ container Netbox-App is unhealthy` on a cold volume usually means "still migrati
 `0` answered · `1` nothing answered · `2` answered and refused (or something else holds the port) ·
 `3` no address known. The token defaults to `$NETBOX_API_TOKEN`.
 
-Without `--netbox` the probe reads the address off the `emit_endpoint Netbox-App` row in
-`PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh`, resolved from its own path. A `404` on `/login/` exits 2 and
-names DockTor's `K8/free-ports.sh`: something else holds `127.0.0.1:8082`.
+Without `--netbox` the probe asks `$NETBOX_URL`, else reads the `127.0.0.1:<port>:8080` line of this stack's own
+`Docker/docker-compose.yml` — never another repository's files, so a copy of this stack outside the monorepo still
+knows its address. A `404` on `/login/` exits 2 and names DockTor's `K8/free-ports.sh`: something else holds
+`127.0.0.1:8082`.
+
+### The API contract (on every bump)
+
+`NETBOX_API_TOKEN=… python3 SRC/api_contract.py [--netbox URL]` asks `/api/status/` and, with `?limit=1`, every
+list route in `SRC/api_contract.json` — the ones PLUGIN.NETBOX's `api.rs`, `dcim.rs` and `sync.rs` read — and
+asserts the fields that crate parses and the NetBox major version. Same exit codes as the probe. It is the last step
+of `bumping` in `SRC/upstream.json`; add a route or field to the JSON the day the plugin starts reading it.
 
 ### Testing
 
-There is no test suite here; nothing is built. The checks are `docker compose -f Docker/docker-compose.yml config -q`
-(passes, 2026-10-30) and the probe against a running stack.
+```sh
+python3 -m unittest discover -s 'PODS/POD.database/DATABASE.server.NETBOX/SRC/tests' -v
+```
+
+16 tests against a stub NetBox (stdlib `http.server`, no docker): the probe's exit codes 0/1/2/3, the address rule
+(`--netbox` > `$NETBOX_URL` > the compose line, and no read of another repository), the missing-network hint, and
+`api_contract.py` passing, failing on a missing field or a major bump, and its 1/2 codes. Nothing is built; also
+`docker compose -f Docker/docker-compose.yml config -q`, and the probe against the running stack.
 
 ## Philosophy
 
@@ -85,8 +103,9 @@ What this stack actually does, and where:
   cache does not — compose services `netbox-redis` and `netbox-redis-cache`.
 - **No surprise traffic.** `RELEASE_CHECK_URL: ""` stops the release check phoning GitHub on a timer;
   `CORS_ORIGIN_WHITELIST` names the shell's origins (8080, 8455) instead of allowing all.
-- **Read the address, never spell it** (refusal over fabrication): the probe has no default URL constant
-  and returns exit 3 rather than guessing 8081 — `SRC/netbox_probe.py` `declared_base()` / `main()`.
+- **Read the address, never spell it** (refusal over fabrication): the probe has no default URL constant;
+  it reads this stack's own compose `ports:` line and returns exit 3 rather than guessing —
+  `SRC/netbox_probe.py` `declared_base()` / `resolve_base()`.
 - **Reachable-and-wrong is not down.** The probe separates "nothing answered" (1) from "answered and refused"
   (2), and treats zero rq workers as the failure it exists to catch — `SRC/netbox_probe.py`.
 - **Writing into the inventory is a credentialed act.** Anonymous reads get 403 (image default

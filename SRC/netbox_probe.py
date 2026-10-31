@@ -6,6 +6,7 @@
     python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'
     python3 '…/netbox_probe.py' --token "$NETBOX_API_TOKEN"
     python3 '…/netbox_probe.py' --netbox http://10.0.0.9:8082
+    NETBOX_URL=http://10.0.0.9:8082 python3 '…/netbox_probe.py'
 
 TWO ANSWERS, AND THE SECOND NEEDS A CREDENTIAL. /login/ is the only page an
 unauthenticated client may see, so a run without a token proves the application
@@ -19,57 +20,84 @@ apps.sh reads the same address this does.
     3  this repository does not say where NetBox is
 CODE 3 IS THIS PROBE ALONE: 0/1/2 mean the same in the Rust netbox-cli and must
 go on doing so, while 3 is a fault only a caller that RESOLVES its address has.
+
+WHERE IT ASKS, in order: --netbox, then $NETBOX_URL, then THIS REPOSITORY'S OWN
+compose file — the `127.0.0.1:<port>:8080` line under Netbox-App is the one
+published fact of the port (audit 2026-10-30). It never reads another repo's
+files, so a copy of this stack outside the monorepo still knows its address.
 """
 
 import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.error
 import urllib.request
 
-# DockTor's `K8/endpoints.sh` is the one copy of the port table on the shell
-# side, and this is how a program outside the shell reads it. Resolved from
-# this file: SRC/ → DATABASE.server.NETBOX/ → POD.database/ → PODS/.
+# THE PORT'S ONE SOURCE: this stack's compose `ports:` line (Docker/), never
+# another repository. DockTor's endpoints.sh, PLUGIN.NETBOX and WEB.OsApi are
+# consumers of the same line (the root `check.sh netbox-port` reads it too).
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _STACK = os.path.dirname(_HERE)
-_PODS = os.path.dirname(os.path.dirname(_STACK))
-_K8 = os.path.join(_PODS, "POD.manager", "MANAGER.Docktor", "K8")
-ENDPOINTS_SH = os.path.join(_K8, "endpoints.sh")
-FREE_PORTS_SH = os.path.join(_K8, "free-ports.sh")
+COMPOSE_FILE = os.path.join(_STACK, "Docker", "docker-compose.yml")
+# The network Netbox-App joins so the plugins reach it by name; apk-audio's
+# stacks create it, this one only declares it external (see the compose file).
+APK_NETWORK = "apk-audio_default"
 
-UP_COMMAND = "docker compose -f '%s' up -d" % os.path.join(
-    _STACK, "Docker", "docker-compose.yml")
+UP_COMMAND = "docker compose -f '%s' up -d" % COMPOSE_FILE
 
 
-def declared_base(path=ENDPOINTS_SH):
+def declared_base(path=None):
     """The base URL NetBox is published on, or None — READ, never spelled.
 
     THERE IS NO DEFAULT CONSTANT HERE, and its absence is the point: the
     published address was written out in five places, and a port moved in the
-    compose file and in endpoints.sh would have left this probe reporting an
-    outage at an address nothing was going to answer on.
-    THE DECLARED PORT, NOT THE BOUND ONE: endpoints.sh is not RUN — running it
-    needs docker, and this probe job is to be answerable on a bench where the
-    stack is down. The emit_endpoint row carries the compose-declared fallback
-    as its fourth field.
+    compose file would have left this probe reporting an outage at an address
+    nothing was going to answer on.
+    THE DECLARED PORT, NOT THE BOUND ONE: the compose file is READ, not run —
+    this probe's job is to be answerable on a bench where the stack is down.
     """
     try:
-        with open(path, encoding="utf-8") as handle:
+        with open(path or COMPOSE_FILE, encoding="utf-8") as handle:
             text = handle.read()
     except OSError:
         return None
-    # A `\`-continued call is one statement; the label and the URI template are
-    # on the second line of every emit_endpoint row.
-    text = re.sub(r"\\\n\s*", " ", text)
-    found = re.search(
-        r'emit_endpoint\s+Netbox-App\s+\S+\s+(\d+)\s+\w+\s+"NetBox"\s+"([^"]+)"',
-        text)
+    found = re.search(r'^\s*-\s*"(127\.0\.0\.1|[0-9.]+):(\d+):8080"', text, re.M)
     if not found:
         return None
-    port, template = found.group(1), found.group(2)
-    return template.replace("{host}", "127.0.0.1").replace("{port}", port).rstrip("/")
+    host = found.group(1)
+    if host == "0.0.0.0":
+        host = "127.0.0.1"
+    return "http://%s:%s" % (host, found.group(2))
+
+
+def resolve_base(cli=None, environ=None, compose=None):
+    """--netbox, else $NETBOX_URL, else this repository's compose file."""
+    environ = os.environ if environ is None else environ
+    base = cli or environ.get("NETBOX_URL") or declared_base(compose)
+    return base.rstrip("/") if base else None
+
+
+def network_hint(run=None):
+    """A line saying apk-audio's network is missing, or None.
+
+    Only asked after nothing answered: a clean host without `apk-audio_default`
+    cannot start Netbox-App at all (the network is `external: true`), and the
+    compose error for that is easy to miss in a long `up`.
+    """
+    run = run or subprocess.run
+    try:
+        done = run(["docker", "network", "inspect", APK_NETWORK],
+                   capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode == 0:
+        return None
+    return ("network %s does not exist, so Netbox-App cannot start: bring up an "
+            "apk-audio stack first (or `docker network create %s`)"
+            % (APK_NETWORK, APK_NETWORK))
 
 
 def auth_header(token):
@@ -97,27 +125,26 @@ def get(url, token, timeout):
         return err.code, err.read(200_000).decode("utf-8", "replace")
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(prog="netbox_probe")
     ap.add_argument("--netbox", default=None,
-                    help="base URL; defaults to the address "
-                         "DockTor's K8/endpoints.sh declares")
+                    help="base URL; defaults to $NETBOX_URL, else the port "
+                         "this stack's Docker/docker-compose.yml publishes")
     ap.add_argument("--token", default=os.environ.get("NETBOX_API_TOKEN", ""),
                     help="API token; defaults to $NETBOX_API_TOKEN")
     ap.add_argument("--timeout", type=float, default=5.0)
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
-    base = args.netbox or declared_base()
+    base = resolve_base(args.netbox)
     if not base:
         # A MISSING DECLARATION IS A HARD FAILURE, NOT A FALLBACK: quietly
         # guessing 8081 is how this file came to hold a fifth copy of the
         # address in the first place.
         print("❌ [NetBox] no address to ask at. Nothing in")
-        print(f"   {ENDPOINTS_SH}")
-        print("   declares an `emit_endpoint Netbox-App … \"NetBox\" …` row, "
+        print(f"   {COMPOSE_FILE}")
+        print("   publishes a `127.0.0.1:<port>:8080` line, $NETBOX_URL is unset "
               "and none was given with --netbox.")
         return 3
-    base = base.rstrip("/")
 
     # 1. Is anything there at all.
     print(f"🌐 [NetBox] GET {base}/login/")
@@ -125,6 +152,9 @@ def main():
         status, _ = get(base + "/login/", None, args.timeout)
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         print(f"❌ [NetBox] {exc}")
+        hint = network_hint()
+        if hint:
+            print(f"   {hint}")
         print(f"   {UP_COMMAND}")
         return 1
     print(f"  ⮜ {status}")
@@ -133,8 +163,8 @@ def main():
         # Reported as reachable-and-wrong rather than as down: different
         # problems with different next steps.
         print("⚠️  [NetBox] something answered and it was not the login page. "
-              "Another service may hold this port:")
-        print(f"   '{FREE_PORTS_SH}' --list")
+              "Another service may hold this port (DockTor's K8/free-ports.sh "
+              "--list names it).")
         return 2
 
     # 2. What is it holding. Needs the credential.

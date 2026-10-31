@@ -30,6 +30,46 @@
 
 name: netbox
 
+# THE ENVIRONMENT THE APP AND THE WORKER SHARE, ONCE (audit 2026-10-30). Same
+# image, same database, same queue, same secrets: a pepper or a password changed
+# in one service and not the other is a worker that cannot read the tokens or
+# reach the queue the app writes. Each service merges this (`<<: *netbox-env`)
+# and adds only what is its own (the app's superuser/CORS/etc., the worker's
+# SKIP_SUPERUSER). `x-` keys are ignored by compose except as anchors.
+x-netbox-env: &netbox-env
+  # -- the database ---------------------------------------------------------
+  DB_HOST: netbox-postgres
+  DB_NAME: ${NETBOX_DB_NAME:-netbox}
+  DB_USER: ${NETBOX_DB_USER:-netbox}
+  DB_PASSWORD: ${NETBOX_DB_PASSWORD:-DEV.NETBOX}
+  # -- the queue and the cache ---------------------------------------------
+  REDIS_HOST: netbox-redis
+  REDIS_DATABASE: "0"
+  REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
+  REDIS_SSL: "false"
+  REDIS_CACHE_HOST: netbox-redis-cache
+  REDIS_CACHE_DATABASE: "1"
+  REDIS_CACHE_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
+  REDIS_CACHE_SSL: "false"
+  # -- the two secrets NetBox will not start sensibly without ---------------
+  # ⚠️ BOTH MUST BE AT LEAST 50 CHARACTERS, and the refusal does not say so
+  #    where you will be looking. A 39-character pepper printed
+  #    "Invalid pepper 1: Pepper must be at least 50 characters" and then
+  #    failed with "Waited 30s or more for the DB to become ready" — the
+  #    entrypoint probes the database by importing Django, so ANY config
+  #    error is reported as a database timeout.
+  # SECRET_KEY signs sessions; changing it logs everybody out.
+  # API_TOKEN_PEPPER_1 hashes API tokens: unset, the UI cannot mint one;
+  # changed, every minted token is invalidated. Both defaults below are
+  # published in a public repository and are exactly as secret as the
+  # loopback bind makes them.
+  SECRET_KEY: ${NETBOX_SECRET_KEY:-DEV-ONLY-netbox-secret-key-not-for-anything-off-this-bench-000001}
+  API_TOKEN_PEPPER_1: ${NETBOX_API_TOKEN_PEPPER:-DEV-ONLY-netbox-api-token-pepper-not-for-anything-off-this-bench-000001}
+  # The upstream default reaches api.github.com on a timer to compare
+  # versions. Off: this bench runs pinned images, and a container that
+  # phones out on a clock is a surprise in a packet capture.
+  RELEASE_CHECK_URL: ""
+
 services:
 
   # 1. The web application. Granian, WSGI, four workers, port 8080 inside.
@@ -57,34 +97,7 @@ services:
     # root because the volumes are mounted for it.
     user: "netbox:root"
     environment:
-      # -- the database -------------------------------------------------------
-      DB_HOST: netbox-postgres
-      DB_NAME: ${NETBOX_DB_NAME:-netbox}
-      DB_USER: ${NETBOX_DB_USER:-netbox}
-      DB_PASSWORD: ${NETBOX_DB_PASSWORD:-DEV.NETBOX}
-      # -- the queue and the cache -------------------------------------------
-      REDIS_HOST: netbox-redis
-      REDIS_DATABASE: "0"
-      REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
-      REDIS_SSL: "false"
-      REDIS_CACHE_HOST: netbox-redis-cache
-      REDIS_CACHE_DATABASE: "1"
-      REDIS_CACHE_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
-      REDIS_CACHE_SSL: "false"
-      # -- the two secrets NetBox will not start sensibly without -------------
-      # ⚠️ BOTH MUST BE AT LEAST 50 CHARACTERS, and the refusal does not say so
-      #    where you will be looking. A 39-character pepper printed
-      #    "Invalid pepper 1: Pepper must be at least 50 characters" and then
-      #    failed with "Waited 30s or more for the DB to become ready" — the
-      #    entrypoint probes the database by importing Django, so ANY config
-      #    error is reported as a database timeout.
-      # SECRET_KEY signs sessions; changing it logs everybody out. 
-      # API_TOKEN_PEPPER_1 hashes API tokens: unset, the UI cannot mint one;
-      # changed, every minted token is invalidated. Both defaults below are
-      # published in a public repository and are exactly as secret as the
-      # loopback bind makes them.
-      SECRET_KEY: ${NETBOX_SECRET_KEY:-DEV-ONLY-netbox-secret-key-not-for-anything-off-this-bench-000001}
-      API_TOKEN_PEPPER_1: ${NETBOX_API_TOKEN_PEPPER:-DEV-ONLY-netbox-api-token-pepper-not-for-anything-off-this-bench-000001}
+      <<: *netbox-env
       # -- the superuser ------------------------------------------------------
       # CREATED ON FIRST BOOT, where upstream sets SKIP_SUPERUSER=true: a stack
       # that comes up with a login page nobody can get past is an address the
@@ -135,10 +148,6 @@ services:
       WEBHOOKS_ENABLED: "true"
       METRICS_ENABLED: ${NETBOX_METRICS_ENABLED:-false}
       GRANIAN_WORKERS: ${NETBOX_WORKERS:-4}
-      # The upstream default reaches api.github.com on a timer to compare
-      # versions. Off: this bench runs pinned images, and a container that
-      # phones out on a clock is a surprise in a packet capture.
-      RELEASE_CHECK_URL: ""
       # LOGGER STORAGE: this container's folder on the bench-wide log volume.
       APKAUDIO_LOG_DIR: /logs/Netbox-App
     ports:
@@ -146,12 +155,14 @@ services:
       # 8100 the BareMetal supervisor, and 8081 was taken on the bench host by
       # an unrelated service (2026-10-30); the container side stays 8080, which is
       # what the image serves granian on and what the healthcheck asks.
-      # ⚠️ THIS PORT IS ONE FACT IN SEVERAL PLACES: the three emit_endpoint
-      #    Netbox-App rows in POD.manager/MANAGER.Docktor/K8/endpoints.sh
-      #    (which netbox_probe.py reads back), DEFAULT_BASE and config.ini in
-      #    PLUGIN.NETBOX's crate, and WEB.OsApi's NETBOX_URL default. The root
-      #    `./.apk.scripts/check.sh netbox-port` reads THIS line and fails on
-      #    any copy that disagrees, so move it here first, then the rest.
+      # ⚠️ THIS LINE IS THE PORT'S ONE SOURCE (audit 2026-10-30), kept in
+      #    the literal `"127.0.0.1:<port>:8080"` form because it is READ:
+      #    netbox_probe.py and api_contract.py take it from here (after
+      #    --netbox / $NETBOX_URL), and the root `check.sh netbox-port` checks
+      #    every remaining copy against it — the three emit_endpoint Netbox-App
+      #    rows in DockTor's K8/endpoints.sh, DEFAULT_BASE and config.ini in
+      #    PLUGIN.NETBOX's crate, and WEB.OsApi's NETBOX_URL default (each
+      #    asked to read it or $NETBOX_URL instead). Move it here first.
       # ⚠️ IF /login/ ANSWERS 404 HERE, IT IS NOT NETBOX: on 2026-10-30
       #    Netbox-App was exited and an unrelated host service held 8081, then
       #    this stack's port. netbox_probe.py exits 2 and names free-ports.sh.
@@ -198,24 +209,10 @@ services:
       - /opt/netbox/netbox/manage.py
       - rqworker
     environment:
-      DB_HOST: netbox-postgres
-      DB_NAME: ${NETBOX_DB_NAME:-netbox}
-      DB_USER: ${NETBOX_DB_USER:-netbox}
-      DB_PASSWORD: ${NETBOX_DB_PASSWORD:-DEV.NETBOX}
-      REDIS_HOST: netbox-redis
-      REDIS_DATABASE: "0"
-      REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
-      REDIS_SSL: "false"
-      REDIS_CACHE_HOST: netbox-redis-cache
-      REDIS_CACHE_DATABASE: "1"
-      REDIS_CACHE_PASSWORD: ${NETBOX_REDIS_PASSWORD:-DEV.NETBOX.REDIS}
-      REDIS_CACHE_SSL: "false"
-      SECRET_KEY: ${NETBOX_SECRET_KEY:-DEV-ONLY-netbox-secret-key-not-for-anything-off-this-bench-000001}
-      API_TOKEN_PEPPER_1: ${NETBOX_API_TOKEN_PEPPER:-DEV-ONLY-netbox-api-token-pepper-not-for-anything-off-this-bench-000001}
+      <<: *netbox-env
       # THE WORKER MUST NOT TRY TO CREATE THE SUPERUSER: same entrypoint as the
       # web container, so without this both race on one INSERT on first boot.
       SKIP_SUPERUSER: "true"
-      RELEASE_CHECK_URL: ""
       APKAUDIO_LOG_DIR: /logs/Netbox-Worker
     volumes:
       - type: volume
@@ -332,17 +329,32 @@ volumes:
     name: netbox_postgres-data
   valkey-data:
     name: netbox_valkey-data
-  # LOGGER STORAGE — owned by DATABSE:volume:Log STORAGE, which is up first.
+  # LOGGER STORAGE — owned by DATABASE.volume.Log-STORAGE, which binds it onto
+  # Documentation/LOGS and is up first in the pod. NOT `external:` (audit
+  # 2026-10-30, as the POD.THICK plugins since PLAN-3399.01), so this file's own
+  # `up` also works on a clean host. DECLARED IDENTICAL TO THE OWNER'S bind
+  # (LOOSE-plugin-osc): compose hashes a volume's declaration, and a different
+  # one makes `up` ask "Recreate (data will be lost)?" of the bind. Same
+  # declaration: no prompt, and a clean-host `up` makes the right bind, not a
+  # plain volume. APKAUDIO_REPO is exported by up-stack.sh; run by hand from the
+  # checkout root, $PWD is the same path.
   apk-audio-logs:
     name: apk-audio-logs
-    external: true
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: "${APKAUDIO_REPO:-${PWD}}/Documentation/LOGS"
 
 # ONE NETWORK, ITS OWN: this stack Postgres answers to `netbox-postgres`, and
 # nothing outside these five containers has business resolving that name.
 networks:
   default:
     name: netbox
-  # apk-audio's own network, up before this stack (as apk-audio-logs is): Netbox-App alone joins it.
+  # apk-audio's own network, up before this stack: Netbox-App alone joins it.
+  # KEPT `external: true` — it is apk-audio's, and declaring it here would make
+  # this project its creator. When it is missing, Netbox-App cannot start and
+  # netbox_probe.py says so (network_hint) beside its exit 1.
   apk-audio:
     name: apk-audio_default
     external: true
