@@ -18,6 +18,11 @@
 - The port's consumers (`endpoints.sh`, PLUGIN.NETBOX, WEB.OsApi) are held to the compose line by the root `check.sh netbox-port`, run by hand.
 - `SRC/api_contract.py` needs a minted token, so it is run by hand on a bump, not on a schedule.
 
+## Delivered 2026-10-31: portable file names (no `:` `|` or case twins)
+
+- The monorepo now checks out on Windows and macOS: no tracked name holds `<>:"|?*`, a trailing dot or space, a device name or a case-only twin. Colon folders became dot folders (the POD.x convention).
+- References to the renamed folders updated (`APK.audio.mount.sh`). Docs/comments only, no behaviour change.
+
 ## Delivered from the 2026-10-30 audit
 
 The stack is the bench's inventory of record in POD.database; PLUGIN.NETBOX is its bus face and the OS shell's Publication display its browser client.
