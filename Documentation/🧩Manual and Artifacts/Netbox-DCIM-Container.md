@@ -137,6 +137,20 @@ one NetBox, one opinion about where it is, and one spelling of the `Authorizatio
 language (`netbox_auth_header` in `PODS/POD.manager/MANAGER.Docktor/K8/_common.sh` for the shell,
 `auth_header` in `SRC/netbox_probe.py` for Python).
 
+**It finds the stack by itself, and shows it before asking for a token** (2026-11-04).
+The address comes, in order, from the server's `NETBOX_URL` (`/api/os/netbox/config`; the bare
+`/api/netbox/config` is a 404 at the page's origin, which is how a stale `8081` once won), from the
+address DockTor sees this stack publish (`/api/os/endpoints`, the `Netbox-App` "NetBox" row), and only
+then from `OS.NETBOX_DEFAULT_ADDR`. A stored address is a hint, not an answer: it is replaced by what the
+bench names now, unless someone typed it and pressed Save (`pinned`), and ⚡ Reset unpins it. With no
+token the window opens on the **stack card**:
+- the stack's containers and whether each runs. Only `Netbox-App` publishes a port, so it is the only
+  one DockTor's endpoint list can show (ROAD-3512);
+- the links to open NetBox, `/login/`, mint a token at `/user/api-tokens/`, REST and GraphQL;
+- the compose-default login;
+- PLUGIN.NETBOX's own reading from the bus (`Device/<host>/state`: `reachable` and `credentialled`).
+  The agent holds the server's token, so this arrives even when the browser has none.
+
 **It is the browser that connects, so the origin has to be allowed.** This is
 the only surface here that is a page rather than a program on this host, which
 is why `docker-compose.yml` carries a `CORS_ORIGIN_WHITELIST` naming the shell's
