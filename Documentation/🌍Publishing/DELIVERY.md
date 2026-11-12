@@ -18,6 +18,12 @@
 - The port's consumers (`endpoints.sh`, PLUGIN.NETBOX, WEB.OsApi) are held to the compose line by the root `check.sh netbox-port`, run by hand.
 - `SRC/api_contract.py` needs a minted token, so it is run by hand on a bump, not on a schedule.
 
+## Delivered 2026-11-04
+
+From this repository's own commits (the commit message is the record):
+
+- docs(netbox): how the shell window finds the stack and what it shows before a token (`235092d`)
+
 ## Delivered 2026-10-31: portable file names (no `:` `|` or case twins)
 
 - The monorepo now checks out on Windows and macOS: no tracked name holds `<>:"|?*`, a trailing dot or space, a device name or a case-only twin. Colon folders became dot folders (the POD.x convention).
