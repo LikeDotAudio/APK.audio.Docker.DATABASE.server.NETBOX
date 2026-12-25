@@ -1,5 +1,7 @@
 # 🗃️ DATABASE.server.NETBOX — the bench's inventory of record
 
+**Documentation:** [Manual](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/MANUAL.md) · [Contracts](Documentation/%F0%9F%A4%9DStandards%20and%20Protocols/CONTRACTS.md) · [Character](Documentation/%F0%9F%8F%9BPhilosophy/CHARACTER.md) · [Ideas](Documentation/%F0%9F%92%A1Notes%20and%20Ideas/DEVELOPMENT-IDEAS.md)
+
 [NetBox](https://github.com/netbox-community/netbox) (DCIM + IPAM) as a stack of its own:
 **five upstream containers, no Dockerfile, no bind mount, one address on loopback**. It answers
 *what is on the bench, and where* — sites, racks, devices, interfaces, cables, addresses, VLANs.
@@ -10,7 +12,7 @@ The wiki — principles, architecture, delivery, the manual — is in [Documenta
 | **Family** | DATABASE — what is stored |
 | **Category** | Third-party server (DCIM/IPAM), run unmodified from upstream images |
 | **Pipeline Stage** | 12 · Publish — the shell's Publication display files service reports here as journal entries; the NetBox display reads them back |
-| **Web Portal Entry** | `http://127.0.0.1:8082/` (loopback only) — the port's one source is the `ports:` line in `Docker/docker-compose.yml`; DockTor lists it from its `emit_endpoint Netbox-App … 8082` rows, which the root `check.sh netbox-port` holds to that line |
+| **Web Portal Entry** | `http://127.0.0.1:8082/` (loopback only) — the port's one source is the `ports:` line in `Docker/docker-compose.yml`; DockTor lists it from the `audio.apk.endpoint.*` labels in that compose file; the root `check.sh netbox-port` holds the OS shell's fallback address to the same port |
 | **Compose project** | `netbox` (its own, not `apk-audio`) |
 | **Pod** | `PODS/POD.database/` |
 

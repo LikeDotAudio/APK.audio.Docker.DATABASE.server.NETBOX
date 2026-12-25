@@ -25,10 +25,9 @@ python3 'PODS/POD.database/DATABASE.server.NETBOX/SRC/netbox_probe.py'
 …or nothing at all: `./'PODS/POD.manager/MANAGER.Docktor/SRC/APK.audio.mount.sh'`
 brings it up with the rest of the bench.
 
-**The probe reads its address, it does not spell it.** Without `--netbox` it
-reads the `emit_endpoint Netbox-App … 8082` row in
-`PODS/POD.manager/MANAGER.Docktor/K8/endpoints.sh`, located from the probe's own
-path. If `/login/` answers anything but 200 it exits 2 and names
+**The probe reads its address, it does not spell it.** Without `--netbox` or
+`$NETBOX_URL` it reads the `127.0.0.1:<port>:8080` line of this stack's own
+`Docker/docker-compose.yml`, located from the probe's own path. If `/login/` answers anything but 200 it exits 2 and names
 `K8/free-ports.sh`: on 2026-10-30 `Netbox-App` was exited and an unrelated host
 service held `127.0.0.1:8081` (then this stack's port), so `/login/` was a 404
 from something that is not NetBox. The stack moved to `8082`.
@@ -134,7 +133,7 @@ Publication's button, which is where somebody is standing when they have a repor
 halves take their address and token from the same
 `PODS/POD.THIN/OS/NetBox/netbox-client/` —
 one NetBox, one opinion about where it is, and one spelling of the `Authorization` header per
-language (`netbox_auth_header` in `PODS/POD.manager/MANAGER.Docktor/K8/_common.sh` for the shell,
+language (`netbox_auth_header` in `PODS/POD.manager/MANAGER.Docktor/K8/_compose.sh` for the shell,
 `auth_header` in `SRC/netbox_probe.py` for Python).
 
 **It finds the stack by itself, and shows it before asking for a token** (2026-11-04).

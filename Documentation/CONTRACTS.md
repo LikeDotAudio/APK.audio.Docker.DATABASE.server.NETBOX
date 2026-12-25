@@ -3,6 +3,8 @@
 Part of the **APK.audio** contracts framework (`contracts/` at the APK.audio repository root:
 `@apkaudio/contracts` for TypeScript, `apkaudio-contracts` for Rust, `apkaudio_contracts` for Python).
 
+The full contract page is [🤝Standards and Protocols/CONTRACTS.md](%F0%9F%A4%9DStandards%20and%20Protocols/CONTRACTS.md). This page is the short statement of the bus binding.
+
 ---
 
 ## This stack has no bus binding
@@ -24,8 +26,7 @@ under `APK.audio/System/Protocols/netbox/...`. Its contract is documented in tha
 - **HTTP on `127.0.0.1:8082`** → container `8080`. `/login/` is the only anonymous page; `/api/` and
   `/graphql/` require a token sent as `Authorization: Token <key>`.
 - **The address is declared once**, in this stack's `Docker/docker-compose.yml` `ports:` line
-  (`"127.0.0.1:8082:8080"`). The probe reads it; DockTor's `K8/endpoints.sh` rows, PLUGIN.NETBOX's `DEFAULT_BASE`
-  / `config.ini` and WEB.OsApi's `NETBOX_URL` default are consumers held to it by the root `check.sh netbox-port`.
+  (`"127.0.0.1:8082:8080"`). The probe reads it; the OS shell's fallback `OS.NETBOX_DEFAULT_ADDR` is held to it by the root `check.sh netbox-port`.
 - **The REST shapes PLUGIN.NETBOX parses** are written down in `SRC/api_contract.json` and checked against a live
   NetBox by `SRC/api_contract.py` on every `upstream.json` bump: `/api/status/` (`netbox-version`, `django-version`,
   `python-version`, `rq-workers-running`, `plugins`) and `{count, results}` with the row fields of each list route,

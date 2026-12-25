@@ -46,7 +46,7 @@ its owner's bind, so a clean-host `up` creates it correctly. DockTor starts it w
 | `SRC/netbox_probe.py` | `GET /login/`, then (with a token) `GET /api/status/`; exit 0 answered, 1 nothing, 2 refused or wrong service, 3 no address |
 | `SRC/api_contract.py`, `SRC/api_contract.json` | on a bump: `/api/status/` + every list route PLUGIN.NETBOX reads (`?limit=1`), fields asserted; same exit codes |
 | `SRC/tests/test_netbox_probe.py` | unit tests for both against a stub NetBox |
-| `Documentation/CONTRACTS.md` | no bus binding; the HTTP contract |
+| `Documentation/🤝Standards and Protocols/CONTRACTS.md` | ports, HTTP fields, command line and environment |
 | `Documentation/🤝Standards and Protocols/SWITCH_PORTS_ROW.md` | the `ports` vs `ports-vendor` leaf ruling |
 
 ## The probe's address
