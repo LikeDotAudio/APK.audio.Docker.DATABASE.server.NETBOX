@@ -47,7 +47,7 @@ CAUTION: Do not save a token in a file of this repository.
 | 2 | It answered and refused, or another service holds the port |
 | 3 | No address is known |
 
-![Probe output when the stack is stopped](../%F0%9F%93%B8Shots/probe-stack-stopped.png)
+![Probe output with the stack stopped](../%F0%9F%93%B8Shots/probe-stack-stopped.png)
 
 *Real output of `python3 SRC/netbox_probe.py` with the stack stopped. The probe names the missing network and the start command.*
 
